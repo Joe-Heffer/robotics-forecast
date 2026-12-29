@@ -541,7 +541,9 @@ def simulate(
             # Pilots go ahead whether or not they pay back, and follow funding.
             trials = units_2026 * (1 - paid) * _wide(funding)
             pilots = units_2026 * paid * _wide(funding)
-            growth = one(p["other_use_growth"]) * p["other_use_growth_decay"] ** (y - 1)
+            growth = one(p["other_use_growth"]) * one(p["other_use_growth_decay"]) ** (
+                y - 1
+            )
             growth = growth + p["annual_log_sd"] * p["noise"][:, y]
             cheaper = (unit_cost[:, 0] / price_before) ** -one(
                 p["other_use_price_elasticity"]

@@ -56,6 +56,11 @@ LEADS = {
         _SUPPLY_MODEL, "medium", "Growth of earlier parts industries"
     ),
     "other_use_growth": Lead(_DATA, "high", "Shipments by use, each quarter"),
+    "other_use_growth_decay": Lead(
+        _DATA,
+        "medium",
+        "Multi-year shipment series outside factories and warehouses",
+    ),
     "other_use_price_elasticity": Lead(_DATA, "low", "Sales after price cuts"),
     "funding_response": Lead(_CAPITAL, "medium", "Venture funding and shipments"),
     "expected_growth": Lead(_CAPITAL, "medium", "Makers' published plans"),

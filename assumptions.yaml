@@ -404,9 +404,9 @@ causal:
     last_verified: 2026-12-29
     rationale: Log growth in 2027 at constant price, for research, entertainment, reception, retail and homes (~82% of H1 2026 shipments in data/deployments.csv). No published forecast decomposes non-V1 demand.
   other_use_growth_decay:
-    value: 0.88
+    value: {low: 0.80, mode: 0.88, high: 0.96}
     status: guess
-    rationale: Growth in each year as a share of the year before.
+    rationale: Growth in each year as a share of the year before. Symmetric triangular range around 0.88 (bounded below 1.0), added after sensitivity --fixed flagged its 87% impact on 2035 shipments.
   other_use_price_elasticity:
     value: {p10: 0.3, p90: 1.5}
     status: guess

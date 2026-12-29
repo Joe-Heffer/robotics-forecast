@@ -54,14 +54,14 @@ Signposts that tell us most come first. Each pair of rows takes one signpost on 
 | S07 Share of factory and warehouse use | yes | 16% | 10% | 47% | 26% |
 | S07 Share of factory and warehouse use | no | 27% | 24% | 35% | 14% |
 | S08 Supply limits | yes | 24% | 25% | 45% | 6% |
-| S08 Supply limits | no | 27% | 21% | 33% | 19% |
+| S08 Supply limits | no | 27% | 21% | 34% | 18% |
 | S01 Humanoid shipments | yes | 27% | 26% | 39% | 8% |
-| S01 Humanoid shipments | no | 26% | 21% | 35% | 19% |
+| S01 Humanoid shipments | no | 26% | 21% | 35% | 18% |
 | S10 Funding slump | yes | 29% | 27% | 35% | 9% |
 | S10 Funding slump | no | 26% | 22% | 36% | 16% |
 | S06 Production cost | yes | 26% | 19% | 40% | 14% |
 | S06 Production cost | no | 26% | 24% | 34% | 16% |
-| S09 US tariff | yes | 26% | 22% | 36% | 16% |
+| S09 US tariff | yes | 26% | 22% | 36% | 15% |
 | S09 US tariff | no | 26% | 22% | 36% | 16% |
 
 Signposts near the bottom barely separate the scenarios. They may still matter for other reasons.

@@ -299,8 +299,16 @@ def test_every_uncertain_input_has_a_lead(ranking):
 def test_fixed_inputs_leave_out_distributions(register):
     small = {**register, "causal": dict(register["causal"])}
     names = {row["input"] for row in analysis.fixed_inputs(small, n=20)}
-    assert {"wage", "other_use_growth_decay"} <= names
-    assert not {"mtbi_2026", "service_life", "import_ban"} & names
+    assert {"wage", "good_output_share"} <= names
+    assert (
+        not {
+            "mtbi_2026",
+            "other_use_growth_decay",
+            "service_life",
+            "import_ban",
+        }
+        & names
+    )
 
 
 def test_trend_variance_sums_to_one(register):
