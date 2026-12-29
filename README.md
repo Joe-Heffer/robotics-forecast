@@ -18,6 +18,7 @@ uv sync
 uv run robotics-forecast simulate   # baseline quantiles
 uv run robotics-forecast backtest   # errors in past published forecasts
 uv run robotics-forecast score      # Brier scores for resolved predictions
+uv run robotics-forecast build-site  # static site in _site/
 uv run pytest
 ```
 
@@ -32,6 +33,10 @@ uv run pytest
 | `forecasts/` | Append-only prediction log and resolutions |
 | `scenarios/` | Narratives drawn from simulation runs (empty for now) |
 | `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md) |
+
+## Site
+
+`build-site` generates one page from the data in this repository. To publish it, set Settings → Pages → Source to “GitHub Actions”, then run the **Publish site** workflow by hand.
 
 ## Rules
 

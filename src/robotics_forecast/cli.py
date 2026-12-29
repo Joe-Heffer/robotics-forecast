@@ -5,7 +5,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import assumptions, baseline, scoring
+from . import assumptions, baseline, scoring, site
 
 
 def simulate(path: Path | str = "assumptions.yaml") -> None:
@@ -79,10 +79,15 @@ def main(argv: list[str] | None = None) -> None:
         help="Path to resolutions CSV",
     )
 
+    site_parser = subparsers.add_parser("build-site", help="Build the static site")
+    site_parser.add_argument("--out", default="_site", help="Output directory")
+
     args = parser.parse_args(argv)
     if args.command == "simulate":
         simulate(args.assumptions)
     elif args.command == "backtest":
         backtest(args.file)
+    elif args.command == "build-site":
+        print(f"Wrote {site.build('.', args.out)}")
     else:
         score(args.predictions, args.resolutions)
