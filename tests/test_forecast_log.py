@@ -5,7 +5,6 @@ import subprocess
 from datetime import date
 from pathlib import Path
 
-import numpy as np
 import pytest
 
 from robotics_forecast import cli, forecast_log, scoring
@@ -135,7 +134,7 @@ def test_earlier_rows_cannot_change(repo, name):
     original = path.read_bytes()
     lines = original.splitlines(keepends=True)
     changed = [
-        original.replace(b"F01", b"F00", 1),
+        original.replace(lines[1][:3], b"F00", 1),
         b"".join(lines[:-1]),
         b"".join([lines[0], b"new\n", *lines[1:]]),
         original.rstrip(b"\n") + b" extra\n",
@@ -191,22 +190,72 @@ def test_unknown_commit_is_an_error(repo):
 def test_due_dates(log):
     overdue, soon = forecast_log.due(log, date(2027, 4, 1), 90)
     assert [r["id"] for r in overdue] == ["F09"]
-    assert [r["id"] for r in soon] == ["F05"]
+    assert [r["id"] for r in soon] == ["F05", "F32", "F33", "F34", "F37"]
     log["resolutions.csv"] = [{**RESULT, "id": "F09"}]
     assert forecast_log.due(log, date(2027, 4, 1), 90)[0] == []
 
 
 def test_divergence_uses_the_latest_forecast(log):
-    level = {year: np.full(10, 40.0) for year in range(2026, 2031)}
-    runs = {"humanoid": level, "industrial": {y: v * 20 for y, v in level.items()}}
-    ids = {row["id"]: model for row, model in forecast_log.divergences(log, runs)}
-    assert ids["F01"] == 0
-    assert ids["F12"] == 0
+    answers = [
+        {"id": "F01", "model": "baseline", "probability": 0.05, "direct": True},
+        {"id": "F13", "model": "causal", "probability": 0.55, "direct": True},
+        {"id": "F51", "model": "causal", "probability": 0.99, "direct": False},
+    ]
+    found = forecast_log.divergences(log, answers)
+    assert [row["id"] for row, _ in found] == ["F01"]
     log["predictions.csv"].append(
         {**log["predictions.csv"][0], "date": "2027-01-05", "probability": "0.05"}
     )
-    ids = {row["id"] for row, _ in forecast_log.divergences(log, runs)}
-    assert "F01" not in ids
+    assert forecast_log.divergences(log, answers) == []
+
+
+def test_portfolio_covers_every_tracked_topic(real_log):
+    table = forecast_log.coverage(real_log)
+    for topic in forecast_log.TRACKED:
+        assert sum(bool(ids) for ids in table[topic].values()) >= 2, topic
+    for horizon in forecast_log.HORIZONS:
+        assert sum(bool(cells[horizon]) for cells in table.values()) >= 8
+    soon = [
+        r for r in forecast_log.open_questions(real_log) if r["resolves_by"] < "2028"
+    ]
+    assert len(soon) >= 25
+
+
+def _last(log, file, key):
+    return next(r for r in log[file] if r["id"] == key)
+
+
+@pytest.mark.parametrize(
+    ("file", "key", "changes", "message"),
+    [
+        ("topics.csv", "F01", {"topic": "robots"}, "unknown topic"),
+        ("predictions.csv", "F13-causal", {"question": "Other"}, "same as F13"),
+        ("provenance.csv", "F13-causal", {"kind": "ai"}, "model suffix"),
+        ("provenance.csv", "F13", {"kind": "model", "version": "x"}, "model suffix"),
+        ("benchmarks.csv", "F04", {"id": "F99"}, "no such question"),
+        ("benchmarks.csv", "F04", {"kind": "guess"}, "probability or point"),
+        ("benchmarks.csv", "F04", {"implies": ""}, "implies must be 0 or 1"),
+        ("benchmarks.csv", "F04", {"kind": "probability"}, "from 0 to 1"),
+        ("benchmarks.csv", "F04", {"published_on": "2027-01-01"}, "after recorded_on"),
+        ("benchmarks.csv", "F04", {"evidence": "IFR"}, "https link"),
+    ],
+)
+def test_topics_models_and_benchmarks_are_checked(log, file, key, changes, message):
+    _last(log, file, key).update(changes)
+    assert any(message in e for e in forecast_log.errors(log))
+
+
+def test_unknown_model_suffix_is_rejected(log):
+    for file in ("predictions.csv", "provenance.csv"):
+        _last(log, file, "F13-causal")["id"] = "F13-magic"
+    assert any("unknown model magic" in e for e in forecast_log.errors(log))
+
+
+def test_benchmark_recorded_with_hindsight_is_rejected(log):
+    log["resolutions.csv"] = [{**RESULT, "id": "F04"}]
+    assert forecast_log.errors(log) == []
+    _last(log, "benchmarks.csv", "F04")["recorded_on"] = "2027-02-01"
+    assert any("before the answer" in e for e in forecast_log.errors(log))
 
 
 def test_commands(capsys, monkeypatch):

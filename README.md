@@ -20,7 +20,9 @@ uv run robotics-forecast fit        # check the causal model against 2026
 uv run robotics-forecast diff old.yaml assumptions.yaml --model causal   # effect of changed inputs
 uv run robotics-forecast backtest   # test the rival models on past series
 uv run robotics-forecast tournament # apply the decision rule and compare runs to 2035
-uv run robotics-forecast score      # Brier scores for resolved predictions
+uv run robotics-forecast score      # score resolved predictions against models and outside forecasts
+uv run robotics-forecast propose    # what the models say about logged questions
+uv run robotics-forecast coverage   # questions by topic and horizon
 uv run robotics-forecast build-site # build the static website into _site/
 uv run robotics-forecast check-log  # check the forecast log
 uv run robotics-forecast due        # questions to resolve or reconsider

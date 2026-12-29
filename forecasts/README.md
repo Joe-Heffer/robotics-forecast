@@ -7,7 +7,9 @@ Every CSV file here is append-only. CI rejects any change to an earlier row.
 | `predictions.csv` | Forecast | Date, probability, question, due date and reason |
 | `provenance.csv` | Forecast | Who or what made it, keyed by `id` and `date` |
 | `questions.csv` | Question | Sources, resolution rules and group |
+| `topics.csv` | Question | The metric or driver it tests |
 | `resolutions.csv` | Result | Outcome, evidence and notes |
+| `benchmarks.csv` | Outside forecast | What others predicted for the same question |
 
 Run `uv run robotics-forecast check-log` before opening a pull request. All dates are in UTC.
 
@@ -22,8 +24,25 @@ Run `uv run robotics-forecast check-log` before opening a pull request. All date
     * `source` settles the question. `fallback` is used if that source stops publishing.
     * `no_evidence` is the result if neither source has settled the question by `resolves_by`: `no` or `void`.
     * `rules` covers anything else that could be disputed. If only a literature search can show that the answer is no, give the databases, search terms, date range and who checks.
+4. Add a row to `topics.csv`. `uv run robotics-forecast coverage` shows which topics lack questions at each horizon. Horizon runs from the first forecast to `resolves_by`: near is up to 24 months, medium up to 60, and long is beyond that.
 
-To log a simulation’s probability beside a judged one, give them separate `id`s and the same `group`.
+Give each long-term question an earlier one that would show whether it is on track.
+
+## Log what a model says
+
+`uv run robotics-forecast propose` shows each model’s answer beside the logged forecast. Nothing is written to the log. Queries are in `src/robotics_forecast/translate.py`.
+
+* **Direct answers** come from a series that the source also reports. `propose --rows` prints rows for `predictions.csv` and then `provenance.csv`. Review them and add them unchanged. The `id` is the question’s with a suffix: `F13-baseline`, `F13-supply` or `F13-causal`. They share the question’s rules, topic and result, so they need no other rows.
+* **Related figures** are context for a judged forecast. A model can say how often `MTBI` passes 20 hours, but the question also needs someone to publish it. These are never logged as forecasts.
+* Model probabilities are kept between 0.01 and 0.99, because a finite number of runs cannot support certainty.
+
+## Record an outside forecast
+
+Add a row to `benchmarks.csv` on the day you make or update our own forecast. One looked up later has the benefit of hindsight, so CI rejects a row dated on or after `known_on`.
+
+* Use it only if the wording and the due date match the question. Expect few matches.
+* `kind` is `probability` or `point`. For a point forecast, `value` is the figure and `implies` is the answer it gives: `1` for yes or `0` for no. A point forecast has no Brier score, so the report says only which side of the line it fell.
+* Check the site’s terms first. Store single figures with a link.
 
 ## Update a forecast
 
@@ -49,12 +68,21 @@ Add a row to `resolutions.csv`.
 
 ## Reminders and scores
 
-* `uv run robotics-forecast due` lists questions that are overdue or due within 90 days. It also lists those where the trend line differs from the logged probability by 10 percentage points or more. The difference is a prompt to review, and nothing is changed automatically. A weekly GitHub Actions run fails if any question is overdue.
-* `uv run robotics-forecast score` reports Brier scores. After 20 or more questions have resolved, check calibration as well as the mean.
+* `uv run robotics-forecast due` lists questions that are overdue or due within 90 days. It also lists those where a model’s direct answer differs from the logged probability by 10 percentage points or more. The difference is a prompt to review, and nothing is changed automatically. A weekly GitHub Actions run fails if any question is overdue.
+* `uv run robotics-forecast score` reports on judged forecasts, and compares them with the models and outside forecasts. Lower is better for every score.
+    * **Brier score:** squared error of the last forecast before the answer was known. The daily version averages over every day the question was open, so early accuracy counts.
+    * **Log score:** punishes confident mistakes more heavily.
+    * **Intervals:** 90%, found by resampling whole groups of linked questions. None is shown for fewer than 5 groups.
+    * **Calibration:** shown after 20 results, with the score split into reliability, resolution and uncertainty. Subsets need 10 results.
+    * **Comparisons:** use the judged forecast in force on the day the other was made.
 
 ## Origin of the first forecasts
 
 Claude set F01 to F20 on 29 December 2026, using judgement and the baseline simulation, and F21 to F29 on the same day by judgement alone. The model version was not recorded. They have no track record.
+
+Claude set F30 to F67 on the same day, after a web search for most of them. Some of the facts given as reasons come from press reports that were not checked against the original filings. Rows with a model suffix are unadjusted simulation output from commit `aebc212`.
+
+The five outside forecasts recorded that day are all point forecasts. One search found no prediction market or Metaculus question that matched ours in wording and date.
 
 The rules in `questions.csv` were written after these forecasts were logged and before any had resolved. Those for F21 to F29 follow the [plan](../docs/self-driving-labs.md#forecasts).
 

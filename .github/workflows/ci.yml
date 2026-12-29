@@ -67,6 +67,8 @@ jobs:
               uv run --no-sync robotics-forecast simulate &&
               uv run --no-sync robotics-forecast score &&
               uv run --no-sync robotics-forecast due &&
+              uv run --no-sync robotics-forecast coverage &&
+              uv run --no-sync robotics-forecast propose &&
               uv run --no-sync robotics-forecast build-site
           }
 

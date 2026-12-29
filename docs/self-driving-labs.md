@@ -1,6 +1,6 @@
 # Plan: observations, metrics and forecasts for self-driving laboratories
 
-Status: proposal, 29 December 2026. Nine of the forecasts are logged as F21 to F29. Nothing has been added to `data/`.
+Status: proposal, 29 December 2026. The forecasts are logged as F21 to F29 and F48 to F50. Nothing has been added to `data/`.
 
 This plan covers issues [#22](https://github.com/Joe-Heffer/robotics-forecast/issues/22) (dataset), [#24](https://github.com/Joe-Heffer/robotics-forecast/issues/24) (forecasts) and the laboratory part of [#33](https://github.com/Joe-Heffer/robotics-forecast/issues/33) (near-term questions). The full dataset and any laboratory model stay deferred until the V1 decision in [#32](https://github.com/Joe-Heffer/robotics-forecast/issues/32). Forecasts and a small set of anchor observations can go ahead now, because they need no model and forecasts only become useful once time has passed.
 
@@ -109,7 +109,7 @@ Start with about 15 systems: the anchors above, then others chosen for spread ac
 
 ## Forecasts
 
-Nine of these 12 questions are in the [log](../forecasts/predictions.csv), under the F numbers shown. The log takes precedence if the wording differs. S05, S07 and S08 are drafts. The probabilities are judgement, set by Claude on 29 December 2026, with no model and no track record.
+All 12 questions are in the [log](../forecasts/predictions.csv), under the F numbers shown. The log takes precedence if the wording differs. The probabilities are judgement, set by Claude on 29 December 2026, with no model and no track record.
 
 Rules for all questions:
 
@@ -125,15 +125,15 @@ Rules for all questions:
 | S02 (F22) | Ginkgo or Novo states that the autonomous laboratory sold to Novo is in use at Waltham, by 31 December 2027 | 0.50 | 2028-03-31 | Ginkgo filings and releases | Sale announced in 2026. Delay and silence are both plausible. |
 | S03 (F23) | Ginkgo announces the sale of an autonomous laboratory to a second drug maker with annual revenue above $10 billion, by 31 December 2027 | 0.50 | 2028-03-31 | Ginkgo filings and releases | One such sale so far |
 | S04 (F24) | Lila Sciences announces a closed funding round of $1 billion or more, by 31 December 2027 | 0.50 | 2028-01-31 | Lila | Talks were reported in June 2026, with no announced close found |
-| S05 | A paper or preprint first posted in 2027 reports a closed-loop physical campaign of 168 hours or more with no human touch, including restocking | 0.15 | 2028-03-31 | The paper, which must state this | Two of the longest runs above do not establish it |
+| S05 (F48) | A paper or preprint first posted in 2027 reports a closed-loop physical campaign of 168 hours or more with no human touch, including restocking | 0.15 | 2028-03-31 | The paper, which must state this | Two of the longest runs above do not establish it |
 
 ### Medium term (event in 2028 to 2030)
 
 | ID | Question | Probability | Resolves by | Source | Basis |
 |---|---|---|---|---|---|
 | S06 (F25) | As S05, for papers first posted from 2027 to 2029 | 0.45 | 2030-03-31 | As S05 | More systems and more time |
-| S07 | A paper first posted from 2027 to 2028 reports both the number of unplanned interventions and the operating hours for an SDL run for 1,000 hours or more | 0.30 | 2029-03-31 | The paper | Tests whether Lab `MTBI` becomes measurable |
-| S08 | A paper first posted from 2027 to 2028 reports SDL cost per experiment with labour, equipment and consumables shown separately | 0.55 | 2029-03-31 | The paper | Tests whether cost becomes measurable |
+| S07 (F49) | A paper first posted from 2027 to 2028 reports both the number of unplanned interventions and the operating hours for an SDL run for 1,000 hours or more | 0.30 | 2029-03-31 | The paper | Tests whether Lab `MTBI` becomes measurable |
+| S08 (F50) | A paper first posted from 2027 to 2028 reports SDL cost per experiment with labour, equipment and consumables shown separately | 0.55 | 2029-03-31 | The paper | Tests whether cost becomes measurable |
 | S09 (F26) | A named laboratory customer outside the maker’s group confirms that it pays for a humanoid that handles samples or runs instruments, by 31 December 2028 | 0.40 | 2029-03-31 | The customer | No such case found. Uses the V1 definition of a humanoid, which includes wheeled ones. |
 | S10 (F27) | PNNL states that M2PC is open to outside users, by 31 December 2029 | 0.45 | 2030-03-31 | PNNL | Planned for 2029. Large building projects often run late. |
 | S11 (F28) | Lila Sciences or Periodic Labs enters insolvency, closes, or is sold for less than it raised, by 31 December 2029 | 0.17 | 2030-03-31 | Company or court records | Well funded, with little public evidence of revenue |
@@ -151,14 +151,14 @@ Related questions must not be counted as independent evidence of skill:
 * **Unattended running:** S05 and S06. S05 implies S06, so its probability must never be higher.
 * **Reporting:** S07 and S08
 
-S05, S06, S07 and S08 can only be settled as “no” by a search. The method for F25 (S06) is in [`forecasts/questions.csv`](../forecasts/questions.csv). S05 can use it with a 2027 end date. S07 and S08 need their own search terms before they are logged.
+S05, S06, S07 and S08 can only be settled as “no” by a search. The methods are in [`forecasts/questions.csv`](../forecasts/questions.csv).
 
 ## Order of work
 
 | Step | Work | When |
 |---|---|---|
 | 1 | Agree the definitions above, then update the vision document | Now |
-| 2 | Fix search terms for S07 and S08, then log S05, S07 and S08. The other nine are logged. | Next, under #33 |
+| 2 | Log all 12 forecasts | Done |
 | 3 | Enter the checked anchors, with the new file and a test for its columns | Now, if a small exception to the #22 deferral is acceptable |
 | 4 | Extend to about 15 systems and sample 50 recent papers for the reporting share | After #32 |
 | 5 | Calculate which of the four stages sets throughput (#23) | After step 4 |

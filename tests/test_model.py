@@ -157,13 +157,5 @@ def test_cli_commands(capsys):
     assert "IFR 2022 forecast" in out
     assert "12.8%" in out
 
-    cli.main(
-        [
-            "score",
-            "--predictions",
-            str(ROOT / "forecasts/predictions.csv"),
-            "--resolutions",
-            str(ROOT / "forecasts/resolutions.csv"),
-        ]
-    )
+    cli.main(["score", "--forecasts", str(ROOT / "forecasts")])
     assert "No predictions have resolved yet." in capsys.readouterr().out
