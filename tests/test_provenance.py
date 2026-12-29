@@ -16,12 +16,13 @@ def _write_yaml(path: Path, data: dict) -> Path:
 
 
 def _copy_fixture(tmp_path: Path) -> tuple[Path, Path, dict]:
-    obs_dst = tmp_path / "data" / "observations.csv"
-    obs_dst.parent.mkdir(parents=True, exist_ok=True)
-    obs_dst.write_text(
-        (ROOT / "data" / "observations.csv").read_text(encoding="utf-8"),
-        encoding="utf-8",
-    )
+    data_dst = tmp_path / "data"
+    data_dst.mkdir(parents=True, exist_ok=True)
+    for src in (ROOT / "data").glob("*.csv"):
+        (data_dst / src.name).write_text(
+            src.read_text(encoding="utf-8"), encoding="utf-8"
+        )
+    obs_dst = data_dst / "observations.csv"
     data = yaml.safe_load((ROOT / "assumptions.yaml").read_text(encoding="utf-8"))
     a_dst = _write_yaml(tmp_path / "assumptions.yaml", data)
     return a_dst, obs_dst, data
@@ -183,7 +184,9 @@ def test_broken_data_refs_rejected(tmp_path):
 
 
 def test_ambiguous_data_ref_rejected(tmp_path):
-    a_dst, obs_dst, _ = _copy_fixture(tmp_path)
+    a_dst, obs_dst, data = _copy_fixture(tmp_path)
+    data["industrial"]["installed_2025"]["data_ref"].pop("region", None)
+    _write_yaml(a_dst, data)
     rows = obs_dst.read_text(encoding="utf-8").splitlines()
     extra = next(r for r in rows if r.startswith("industrial_installations,2025"))
     rows.append(extra.replace(",global,", ",china,"))
@@ -225,10 +228,21 @@ def test_stale_measured_input_warns_without_failing(tmp_path):
 
 def test_validate_observations_repo_file():
     rows = assumptions.validate_observations(ROOT / "data/observations.csv")
-    assert len(rows) == 13
-    by_key = {(r["series"], r["period"]): r for r in rows}
-    assert by_key[("humanoid_shipments", "2025")]["source_type"] == "secondary"
-    assert by_key[("humanoid_shipments", "2025")]["status"] == "estimated"
+    assert len(rows) == 20
+    by_key = {(r["series"], r["period"], r["region"]): r for r in rows}
+    assert (
+        by_key[("humanoid_shipments", "2025", "global")]["source_type"] == "secondary"
+    )
+    assert by_key[("humanoid_shipments", "2025", "global")]["status"] == "estimated"
+    assert (
+        by_key[("humanoid_shipments", "2026-01/2026-09", "global")]["source_type"]
+        == "primary"
+    )
+    assert (
+        by_key[("humanoid_shipments", "2026-01/2026-09", "global")]["status"]
+        == "measured"
+    )
+    assert by_key[("humanoid_bom_china", "2026", "china")]["status"] == "estimated"
 
 
 @pytest.mark.parametrize(

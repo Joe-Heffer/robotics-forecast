@@ -245,7 +245,9 @@ def render(root: Path | str = ".") -> str:
         return [
             (int(r["period"]), float(r["value"]) / 1000)
             for r in observations
-            if r["series"] == series and r["period"].isdigit()
+            if r["series"] == series
+            and r["period"].isdigit()
+            and r.get("region", "global") == "global"
         ]
 
     past_industrial = observed("industrial_installations")

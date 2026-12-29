@@ -222,14 +222,14 @@ All are compared on the two [required outputs](#required-outputs). If the causal
 
 ## Open questions
 
-* Can capability be estimated from published success rates, given the differences between tests?
-* Which regional figures exist for China, the US and Europe on the boundaries above?
-* Does Counterpoint count wheeled humanoids, and does the IFR count humanoids as industrial robots?
+* *Can capability be estimated from published success rates, given the differences between tests?* **No, not reliably.** See [capability-benchmarks.md](capability-benchmarks.md) and [`data/capability_benchmarks.csv`](../data/capability_benchmarks.csv). The model uses direct `MTBI` anchors with wide priors.
+* *Which regional figures exist for China, the US and Europe on the boundaries above?* Documented in [empirical-data.md](empirical-data.md) and [`data/README.md`](../data/README.md): BLS ECEC/OEWS (US), Eurostat EU-27 adjusted for IFR Europe (`eu` and `europe` kept separate), and China NBS production wages / National Economic Census density.
+* Does Counterpoint count wheeled humanoids, and does the IFR count humanoids as industrial robots? *(Still open — Counterpoint ranks wheeled vendors such as Galbot without publishing a formal rule; IFR has not published a formal humanoid classification rule.)*
 
 ## Roadmap
 
 1. Agree this diagram. The working definitions are above.
-2. Source the dataset, including component supply, regional figures and wages.
+2. Source the dataset, including component supply, regional figures and wages. A first empirical foundation is in [`data/`](../data/README.md) ([empirical-data.md](empirical-data.md), [capability-benchmarks.md](capability-benchmarks.md)).
 3. Implement unit economics, then supply, demand and capability. A first version is done.
 4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis.
 5. Write scenarios and ask for outside criticism.
