@@ -193,13 +193,15 @@ The model steps through 2026 to 2035 for 50,000 random runs. 2026 deliveries of 
 | Components | Worldwide ceilings for reducers, roller screws and hands, shared with humanoids for other uses | Motors, sensors and compute are left out, and parts cannot be substituted |
 | New capacity | Makers project recent order growth over a lead time of one year for assembly and two for components, with a yearly growth limit | Capacity never closes |
 | Capital | One random slump by default. `--capital loop` makes funding respond to growth in shipments. | See [results](causal-results.md#what-each-part-adds) |
-| Policy | Tariffs, a possible Section 232 tariff, import bans, purchase subsidies and the year humanoids are certified to work near people | Tariffs on components are left out |
+| Policy | Tariffs, a possible Section 232 tariff, import bans, Chinese export controls on components, purchase subsidies and the year humanoids are certified to work near people | Tariffs on components are left out, because [they change little](causal-results.md#what-each-part-adds). China’s share of components is constant. |
 
 Fixed arms are not held back by supply, because their industry is large and mature. The fixed arms the model reports are those bought for the four task groups. They are not comparable with IFR totals.
 
 **Industrial installations are copied from the baseline.** The causal model does not explain them, so on that series it ties with the trend line and gains no credit.
 
-`compare` changes one part at a time. `--supply-only` keeps costs and supply limits, holds capability at its 2026 level and holds funding constant.
+**Export controls** reserve China’s share of each component for makers in China. Makers in the US and Europe can then build only as many robots as the rest of the world’s components allow. Orders they cannot fill pass to Chinese factories, unless robots made in China are barred.
+
+`parity` lists the first year in which each robot type pays back within 24 months in at least half of runs, by region and task. `compare` changes one part at a time. `--supply-only` keeps costs and supply limits, holds capability at its 2026 level and holds funding constant.
 
 ## Feedback loops
 
