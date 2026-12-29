@@ -1,0 +1,21 @@
+id,date,probability,resolves_by,question,reason
+F01,2026-12-29,0.96,2027-12-31,"Counterpoint reports more than 50,000 humanoids shipped in 2026",Initial forecast
+F02,2026-12-29,0.07,2027-12-31,"Counterpoint reports more than 60,000 humanoids shipped in 2026",Initial forecast
+F03,2026-12-29,0.90,2027-12-31,"IFR reports more than 603,307 industrial installations for 2026",Initial forecast
+F04,2026-12-29,0.33,2027-12-31,"IFR reports 655,000 or more industrial installations for 2026",Initial forecast
+F05,2026-12-29,0.75,2027-06-30,A named customer publicly confirms a paid 1X NEO in their home by 30 June 2027,Initial forecast
+F06,2026-12-29,0.45,2027-12-31,The US applies a new Section 232 tariff to robots by 31 December 2027,Initial forecast
+F07,2026-12-29,0.20,2027-12-31,Tesla delivers an Optimus to a paying outside company by 31 December 2027,Initial forecast
+F08,2026-12-29,0.01,2027-12-31,"Tesla reports a production rate of 20,000 Optimus robots a week by 31 December 2027",Initial forecast
+F09,2026-12-29,0.85,2027-03-31,Waymo reports at least 1 million rides in a week by 31 March 2027,Initial forecast
+F10,2026-12-29,0.28,2027-12-31,Waymo reports at least 2 million rides in a week by 31 December 2027,Initial forecast
+F11,2026-12-29,0.44,2028-12-31,"Counterpoint reports more than 100,000 humanoids shipped in 2027",Initial forecast
+F12,2026-12-29,0.30,2031-12-31,Humanoid shipments fall in at least one year from 2027 to 2030,Initial forecast
+F13,2026-12-29,0.57,2031-12-31,"More than 250,000 humanoids shipped in 2030",Initial forecast
+F14,2026-12-29,0.10,2031-12-31,"More than 890,000 humanoids shipped in 2030",Initial forecast
+F15,2026-12-29,0.40,2031-12-31,Manufacturing and logistics take over half of humanoid shipments in any year to 2030,Initial forecast
+F16,2026-12-29,0.40,2028-12-31,"A customer or independent auditor reports 1,000 or more humanoids doing paid work at one company outside the maker's own group by the end of 2028",Initial forecast
+F17,2026-12-29,0.20,2028-12-31,"An independent test shows one general robot model reaching 95% success on 50 or more unseen physical tasks, with no task-specific training, by the end of 2028",Initial forecast
+F18,2026-12-29,0.50,2030-12-31,"An independent test shows one general robot model reaching 95% success on 50 or more unseen physical tasks, with no task-specific training, by the end of 2030",Initial forecast
+F19,2026-12-29,0.25,2030-12-31,"IFR reports 806,000 or more industrial installations for 2029",Initial forecast
+F20,2026-12-29,0.65,2028-12-31,At least one humanoid maker that raised over $500m enters insolvency or is sold for less than it raised by the end of 2028,Initial forecast

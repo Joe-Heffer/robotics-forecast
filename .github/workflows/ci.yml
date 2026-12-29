@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+      - run: uv run robotics-forecast simulate
+      - run: uv run robotics-forecast backtest
+      - name: Check that the prediction log is append-only
+        if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          deleted=$(git diff --numstat "$BASE...HEAD" -- forecasts/predictions.csv | cut -f2)
+          if [ "${deleted:-0}" != "0" ]; then
+            echo "predictions.csv is append-only: add a new row instead of editing one."
+            exit 1
+          fi

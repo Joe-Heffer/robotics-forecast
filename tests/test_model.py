@@ -1,0 +1,88 @@
+import copy
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from robotics_forecast import assumptions, baseline, scoring
+
+ROOT = Path(__file__).parent.parent
+
+
+@pytest.fixture(scope="module")
+def register():
+    return assumptions.load(ROOT / "assumptions.yaml")
+
+
+@pytest.fixture(scope="module")
+def paths(register):
+    return baseline.run(register)
+
+
+def test_simulation_is_reproducible(register, paths):
+    again = baseline.run(register)
+    np.testing.assert_array_equal(paths["humanoid"][2035], again["humanoid"][2035])
+
+
+@pytest.mark.parametrize(
+    ("series", "year", "median"),
+    [("humanoid", 2027, 96), ("humanoid", 2030, 293), ("industrial", 2029, 733)],
+)
+def test_medians_match_first_published_forecast(paths, series, year, median):
+    """Update these figures deliberately when assumptions change."""
+    assert np.median(paths[series][year]) == pytest.approx(median, rel=0.02)
+
+
+def test_certain_growth_without_noise(register):
+    r = copy.deepcopy(register)
+    r["samples"] = 100
+    h = r["humanoid"]
+    h["persistent_log_sd"]["value"] = h["annual_log_sd"]["value"] = 0
+    h["slump"]["value"]["probability"] = 0
+    result = baseline.humanoid(r, np.random.default_rng(0))
+    np.testing.assert_allclose(result[2027], result[2026] * 1.75)
+
+
+def test_unlabelled_assumption_is_rejected(tmp_path):
+    text = (ROOT / "assumptions.yaml").read_text(encoding="utf-8")
+    bad = tmp_path / "bad.yaml"
+    bad.write_text(text.replace("status: guess", "status: fact", 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="status"):
+        assumptions.load(bad)
+
+
+def test_brier():
+    assert scoring.brier(0.5, 1) == 0.25
+    assert scoring.brier(1, 1) == 0
+    with pytest.raises(ValueError):
+        scoring.brier(1.2, 1)
+
+
+def test_score_ignores_predictions_made_on_or_after_resolution():
+    rows = [
+        {"id": "A", "date": "2027-01-01", "probability": "0.6"},
+        {"id": "A", "date": "2027-02-01", "probability": "0.8"},
+        {"id": "A", "date": "2027-03-01", "probability": "1.0"},
+    ]
+    resolved = [{"id": "A", "resolved_on": "2027-03-01", "outcome": "1"}]
+    assert scoring.score(rows, resolved)["A"] == pytest.approx(0.04)
+
+
+def test_forecast_log_is_valid():
+    rows = scoring.read_csv(ROOT / "forecasts/predictions.csv")
+    keys = [(r["id"], r["date"]) for r in rows]
+    assert len(keys) == len(set(keys))
+    assert all(0 < float(r["probability"]) < 1 for r in rows)
+    assert all(r["date"] < r["resolves_by"] and r["reason"] for r in rows)
+
+
+def test_backtest_errors():
+    rows = scoring.read_csv(ROOT / "backtests/ifr_2022_forecast.csv")
+    error = scoring.mean_absolute_percentage_error
+    assert error(rows, "forecast") == pytest.approx(0.126, abs=0.001)
+    assert error(rows, "last_known") == pytest.approx(0.084, abs=0.001)
+
+
+def test_observations_have_sources():
+    rows = scoring.read_csv(ROOT / "data/observations.csv")
+    assert all(r["source"].startswith("https://") for r in rows)
