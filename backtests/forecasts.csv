@@ -1,0 +1,54 @@
+domain,series,forecaster,made_in,year,forecast,last_known_year,last_known,unit,source_type,retrieved_on,note,source
+industrial_robots,installations,IFR,2016,2016,290000,2015,253748,robots,primary,2026-12-29,,https://ifr.org/img/uploads/Executive_Summary_WR_Industrial_Robots_20161.pdf
+industrial_robots,installations,IFR,2016,2019,414000,2015,253748,robots,primary,2026-12-29,,https://ifr.org/img/uploads/Executive_Summary_WR_Industrial_Robots_20161.pdf
+industrial_robots,installations,IFR,2017,2017,346800,2016,294312,robots,primary,2026-12-29,,https://ifr.org/downloads/press/Executive_Summary_WR_2017_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2017,2018,379250,2016,294312,robots,primary,2026-12-29,,https://ifr.org/downloads/press/Executive_Summary_WR_2017_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2017,2019,433900,2016,294312,robots,primary,2026-12-29,,https://ifr.org/downloads/press/Executive_Summary_WR_2017_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2017,2020,520900,2016,294312,robots,primary,2026-12-29,,https://ifr.org/downloads/press/Executive_Summary_WR_2017_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2018,2018,421000,2017,381335,robots,primary,2026-12-29,,https://ifr.org/downloads/press2018/Executive_Summary_WR_2018_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2018,2019,484000,2017,381335,robots,primary,2026-12-29,,https://ifr.org/downloads/press2018/Executive_Summary_WR_2018_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2018,2020,553000,2017,381335,robots,primary,2026-12-29,,https://ifr.org/downloads/press2018/Executive_Summary_WR_2018_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2018,2021,630000,2017,381335,robots,primary,2026-12-29,,https://ifr.org/downloads/press2018/Executive_Summary_WR_2018_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2019,2019,420870,2018,422271,robots,primary,2026-12-29,,https://ifr.org/downloads/press2018/Executive_Summary_WR_2019_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2019,2022,583520,2018,422271,robots,primary,2026-12-29,,https://ifr.org/downloads/press2018/Executive_Summary_WR_2019_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2021,2021,435000,2020,384000,robots,primary,2026-12-29,Read from a chart in thousands,https://ifr.org/downloads/press2018/2021_10_28_WR_PK_Presentation_long_version.pdf
+industrial_robots,installations,IFR,2021,2022,453000,2020,384000,robots,primary,2026-12-29,Read from a chart in thousands,https://ifr.org/downloads/press2018/2021_10_28_WR_PK_Presentation_long_version.pdf
+industrial_robots,installations,IFR,2021,2023,486000,2020,384000,robots,primary,2026-12-29,Read from a chart in thousands,https://ifr.org/downloads/press2018/2021_10_28_WR_PK_Presentation_long_version.pdf
+industrial_robots,installations,IFR,2021,2024,518000,2020,384000,robots,primary,2026-12-29,Read from a chart in thousands,https://ifr.org/downloads/press2018/2021_10_28_WR_PK_Presentation_long_version.pdf
+industrial_robots,installations,IFR,2022,2022,570000,2021,517385,robots,primary,2026-12-29,Read from a chart in thousands,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_robots,installations,IFR,2022,2023,614000,2021,517385,robots,primary,2026-12-29,Read from a chart in thousands,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_robots,installations,IFR,2022,2024,653000,2021,517385,robots,primary,2026-12-29,Read from a chart in thousands,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_robots,installations,IFR,2022,2025,690000,2021,517385,robots,primary,2026-12-29,Read from a chart in thousands,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_robots,installations,IFR,2023,2023,590000,2022,553052,robots,primary,2026-12-29,Published as more than 590000,https://ifr.org/img/worldrobotics/Executive_Summary_WR_Industrial_Robots_2023.pdf
+industrial_robots,installations,IFR,2024,2024,541000,2023,541302,robots,primary,2026-12-29,,https://ifr.org/img/worldrobotics/Executive_Summary_WR_2024_Industrial_Robots.pdf
+industrial_robots,installations,IFR,2025,2025,575000,2024,542076,robots,primary,2026-12-29,,https://ifr.org/img/worldrobotics/Executive_Summary_WR_2025_Industrial_Robots.pdf
+solar_pv,cumulative_capacity,IEA New Policies Scenario,2010,2015,57000,2008,15000,MW,primary,2026-12-29,A scenario; the IEA does not call it a forecast. Page 620,https://iea.blob.core.windows.net/assets/1b090169-1c58-4f5d-9451-ee838f6f00e5/weo2010.pdf
+solar_pv,cumulative_capacity,IEA New Policies Scenario,2010,2020,110000,2008,15000,MW,primary,2026-12-29,A scenario; the IEA does not call it a forecast. Page 620,https://iea.blob.core.windows.net/assets/1b090169-1c58-4f5d-9451-ee838f6f00e5/weo2010.pdf
+solar_pv,cumulative_capacity,IEA New Policies Scenario,2010,2025,197000,2008,15000,MW,primary,2026-12-29,A scenario; the IEA does not call it a forecast. Page 620,https://iea.blob.core.windows.net/assets/1b090169-1c58-4f5d-9451-ee838f6f00e5/weo2010.pdf
+solar_thermal,cumulative_capacity,IEA New Policies Scenario,2010,2015,10000,2008,1000,MW,primary,2026-12-29,A scenario; the IEA does not call it a forecast. Page 620; rounded to GW,https://iea.blob.core.windows.net/assets/1b090169-1c58-4f5d-9451-ee838f6f00e5/weo2010.pdf
+solar_thermal,cumulative_capacity,IEA New Policies Scenario,2010,2020,17000,2008,1000,MW,primary,2026-12-29,A scenario; the IEA does not call it a forecast. Page 620; rounded to GW,https://iea.blob.core.windows.net/assets/1b090169-1c58-4f5d-9451-ee838f6f00e5/weo2010.pdf
+solar_thermal,cumulative_capacity,IEA New Policies Scenario,2010,2025,30000,2008,1000,MW,primary,2026-12-29,A scenario; the IEA does not call it a forecast. Page 620; rounded to GW,https://iea.blob.core.windows.net/assets/1b090169-1c58-4f5d-9451-ee838f6f00e5/weo2010.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2014,2017,6650,2013,125,cars,primary,2026-12-29,Quoted in the 2015 report,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2015.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2014,2020,18465,2013,125,cars,primary,2026-12-29,Quoted in the 2015 report,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2015.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2015,2018,10500,2014,179,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2015.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2015,2021,34300,2014,179,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2015.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2016,2019,13500,2015,331,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2016.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2016,2022,43600,2015,331,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2016.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2017,2020,13400,2016,1609,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2017.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2017,2023,37400,2016,1609,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2017.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2018,2021,23600,2017,4411,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2018_print.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2018,2024,47200,2017,4411,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2018-12/ab8_report_2018_print.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2019,2022,26900,2018,5923,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2019-07/AB8_report_2019_Final.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2020,2023,27000,2019,7172,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2020-09/ab8_report_2020.pdf
+fuel_cell_cars,california_fleet,CARB survey of car makers,2021,2024,30800,2020,7993,cars,primary,2026-12-29,,https://ww2.arb.ca.gov/sites/default/files/2021-09/2021_AB-8_FINAL.pdf
+commercial_drones,us_registrations,FAA base case,2019,2023,835211,2018,277386,drones,primary,2026-12-29,,https://www.faa.gov/newsroom/faa-releases-aerospace-forecast-0
+commercial_drones,us_registrations,FAA base case,2021,2021,589463,2020,488043,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/data_research/aviation/aerospace_forecasts/Unmanned_Aircraft_Systems.pdf
+commercial_drones,us_registrations,FAA base case,2021,2022,665000,2020,488043,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/data_research/aviation/aerospace_forecasts/Unmanned_Aircraft_Systems.pdf
+commercial_drones,us_registrations,FAA base case,2021,2023,729000,2020,488043,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/data_research/aviation/aerospace_forecasts/Unmanned_Aircraft_Systems.pdf
+commercial_drones,us_registrations,FAA base case,2021,2024,784000,2020,488043,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/data_research/aviation/aerospace_forecasts/Unmanned_Aircraft_Systems.pdf
+commercial_drones,us_registrations,FAA base case,2022,2022,699379,2021,622055,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/2022-06/Unmanned_Aircraft_Systems.pdf
+commercial_drones,us_registrations,FAA base case,2022,2023,757000,2021,622055,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/2022-06/Unmanned_Aircraft_Systems.pdf
+commercial_drones,us_registrations,FAA base case,2022,2024,801000,2021,622055,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/2022-06/Unmanned_Aircraft_Systems.pdf
+commercial_drones,us_registrations,FAA base case,2023,2023,805448,2022,726936,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/2023-Unmanned%20Aircraft%20Systems%20and%20Advance%20Air%20Mobility_0.pdf
+commercial_drones,us_registrations,FAA base case,2023,2024,862000,2022,726936,drones,primary,2026-12-29,,https://www.faa.gov/sites/faa.gov/files/2023-Unmanned%20Aircraft%20Systems%20and%20Advance%20Air%20Mobility_0.pdf
+commercial_drones,us_registrations,FAA base case,2024,2024,951283,2023,842460,drones,primary,2026-12-29,,https://www.faa.gov/data_research/aviation/aerospace_forecasts/unmanned_aircraft_systems.pdf

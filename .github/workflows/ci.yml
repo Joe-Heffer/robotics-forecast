@@ -65,18 +65,19 @@ jobs:
           run_fast() {
             uv run --no-sync robotics-forecast validate &&
               uv run --no-sync robotics-forecast simulate &&
-              uv run --no-sync robotics-forecast backtest &&
               uv run --no-sync robotics-forecast score &&
               uv run --no-sync robotics-forecast due &&
               uv run --no-sync robotics-forecast build-site
           }
 
-          run_bg "fast (validate, simulate, backtest, score, build-site)" run_fast
+          run_bg "fast (validate, simulate, score, build-site)" run_fast
           run_bg "simulate --model causal" uv run --no-sync robotics-forecast simulate --model causal
           run_bg "compare" uv run --no-sync robotics-forecast compare
           run_bg "parity" uv run --no-sync robotics-forecast parity
-          run_bg "sensitivity" uv run --no-sync robotics-forecast sensitivity
           run_bg "fit" uv run --no-sync robotics-forecast fit
+          run_bg "tournament" uv run --no-sync robotics-forecast tournament --format markdown
+          run_bg "backtest" uv run --no-sync robotics-forecast backtest --format markdown
+          run_bg "sensitivity --fixed" uv run --no-sync robotics-forecast sensitivity --fixed --format markdown
 
           failed=0
           for i in "${!pids[@]}"; do
@@ -87,6 +88,17 @@ jobs:
               failed=1
             fi
           done
+
+          if [ "$failed" -eq 0 ]; then
+            for i in "${!names[@]}"; do
+              case "${names[$i]}" in
+                tournament|backtest|"sensitivity --fixed")
+                  cat "${logs[$i]}" >> "$GITHUB_STEP_SUMMARY"
+                  echo >> "$GITHUB_STEP_SUMMARY"
+                  ;;
+              esac
+            done
+          fi
 
           exit "$failed"
 
