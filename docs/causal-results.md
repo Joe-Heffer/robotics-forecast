@@ -76,6 +76,6 @@ In most runs the economics call for almost no humanoids in 2026. The model there
 * Reliability has no published evidence, and it drives both cost and capability.
 * Wages in China are an average for production staff. Large factories on the coast pay more, so parity there may come sooner.
 * The model leaves out Japan and South Korea as makers.
-* Fixed arms in China pay back within 24 months in under 1% of runs, although China installs more industrial robots than any other country. The model charges the same integration cost in every region, which is probably too high for China. This would also delay parity there for mobile robots.
+* Integration costs are scaled regionally via `integration_cost_factor` (China 0.35, Europe 0.85, US 1.0 of the US baseline), so fixed arms in China now pay back within 24 months in 12% of runs in 2026 and 59% by 2035 (median payback 33 months in 2026). Bare hardware price for fixed arms is still global, and the regional multipliers are guesses.
 * The US tariff on robots made in China comes from one unofficial source.
 * Total employment is sourced, but the split by task is a guess.
