@@ -128,14 +128,61 @@ def test_leading_bottleneck_indicators_backed():
         == "humanoid_reducer_ceiling"
     )
     assert causal["monitoring_half_mtbi"]["status"] == "guess"
-    for key in (
-        "wage",
-        "supervisor_wage_factor",
-        "scheduled_hours",
-        "integration_cost",
-        "payback_limit",
-    ):
+    for key in ("wage", "supervisor_wage_factor", "payback_limit"):
         assert causal[key]["status"] == "estimated"
+
+
+def test_register_matches_labor_market_figures():
+    causal = assumptions.load(ROOT / "assumptions.yaml")["causal"]
+    rows = assumptions.validate_dataset(ROOT / "data" / "labor_market.csv")
+    wages = {
+        r["region"]: float(r["value"])
+        for r in rows
+        if r["metric"] == "fully_loaded_v1_wage"
+    }
+    assert wages == causal["wage"]["value"]
+    workers = {region: {} for region in wages}
+    for r in rows:
+        if r["metric"] == "addressable_workers":
+            workers[r["region"]][r["task_cluster"]] = float(r["value"])
+    assert workers == causal["addressable_workers"]["value"]
+
+
+def test_deployments_agree_with_observations():
+    def read(rows):
+        return {
+            (r["series"], r["period"], r["region"]): float(r["value"]) for r in rows
+        }
+
+    observed = read(
+        assumptions.validate_observations(ROOT / "data" / "observations.csv")
+    )
+    deployed = read(assumptions.validate_dataset(ROOT / "data" / "deployments.csv"))
+    shared = observed.keys() & deployed.keys()
+    assert len(shared) >= 8
+    assert {k: observed[k] for k in shared} == {k: deployed[k] for k in shared}
+
+
+@pytest.mark.parametrize(
+    ("change", "match"),
+    [
+        (lambda row: row + ",stray", "wrong number of fields"),
+        (lambda row: row.rsplit(",", 1)[0], "wrong number of fields"),
+        (lambda row: row + "\n" + row, "duplicate row"),
+    ],
+)
+@pytest.mark.parametrize("name", ["observations.csv", "supply_chain_capacity.csv"])
+def test_malformed_and_duplicate_rows_are_rejected(tmp_path, name, change, match):
+    lines = (ROOT / "data" / name).read_text(encoding="utf-8").splitlines()
+    bad = tmp_path / name
+    bad.write_text("\n".join([lines[0], change(lines[1])]) + "\n", encoding="utf-8")
+    check = (
+        assumptions.validate_observations
+        if name == "observations.csv"
+        else assumptions.validate_dataset
+    )
+    with pytest.raises(ValueError, match=match):
+        check(bad)
 
 
 @pytest.mark.parametrize(
@@ -197,19 +244,19 @@ def test_leading_bottleneck_indicators_backed():
         (
             "capability_benchmarks.csv",
             "record_type,system_or_model,benchmark_or_site,task_cluster,metric,value,low,high,unit,period,measured_by,independently_verified,status,source_type,retrieved_on,note,source\n"
-            "tweet,m,b,t,mtbi,1,,,hours,2026,vendor,no,guess,primary,2026-12-29,,https://example.com\n",
+            "tweet,m,b,all,mtbi,1,,,hours,2026,vendor,no,guess,primary,2026-12-29,,https://example.com\n",
             "record_type",
         ),
         (
             "capability_benchmarks.csv",
             "record_type,system_or_model,benchmark_or_site,task_cluster,metric,value,low,high,unit,period,measured_by,independently_verified,status,source_type,retrieved_on,note,source\n"
-            "lab_benchmark,m,b,t,mtbi,1,,,hours,2026,pr_team,no,guess,primary,2026-12-29,,https://example.com\n",
+            "lab_benchmark,m,b,all,mtbi,1,,,hours,2026,pr_team,no,guess,primary,2026-12-29,,https://example.com\n",
             "measured_by",
         ),
         (
             "capability_benchmarks.csv",
             "record_type,system_or_model,benchmark_or_site,task_cluster,metric,value,low,high,unit,period,measured_by,independently_verified,status,source_type,retrieved_on,note,source\n"
-            "lab_benchmark,m,b,t,mtbi,1,,,hours,2026,vendor,maybe,guess,primary,2026-12-29,,https://example.com\n",
+            "lab_benchmark,m,b,all,mtbi,1,,,hours,2026,vendor,maybe,guess,primary,2026-12-29,,https://example.com\n",
             "independently_verified",
         ),
     ],

@@ -1,6 +1,6 @@
 # Empirical datasets (`data/`)
 
-All files in this directory are validated automatically by `uv run robotics-forecast validate` and GitHub Actions CI (`assumptions.validate_all_datasets()`). Every row requires a valid `region` (when indexed by region), epistemic `status` (`measured` | `estimated` | `guess`), `source_type` (`primary` | `secondary`), ISO `retrieved_on` date, and `http(s)` source URL.
+All files in this directory are validated automatically by `uv run robotics-forecast validate` and GitHub Actions CI (`assumptions.validate_all_datasets()`). Every row requires a valid `region` (when indexed by region), epistemic `status` (`measured` | `estimated` | `guess`), `source_type` (`primary` | `secondary`), ISO `retrieved_on` date, and `http(s)` source URL. Rows with the wrong number of fields and duplicate rows are rejected.
 
 ## Files
 
@@ -8,7 +8,7 @@ All files in this directory are validated automatically by `uv run robotics-fore
 |---|---|---|---|
 | `observations.csv` | Headline anchor time series referenced directly from `assumptions.yaml` via `data_ref` | `series, period, region, value, unit, status, source_type, retrieved_on, note, source` | #11, #2 |
 | `labor_market.csv` | Regional fully loaded wages (China, US, EU-27 vs IFR Europe), shift hours, addressable workers across 4 V1 task clusters with physical requirements, and buyer payback/integration benchmarks | `metric, region, sector, task_cluster, value, low, high, unit, period, status, source_type, retrieved_on, physical_requirements, note, source` | #8, [empirical-data.md](../docs/empirical-data.md) |
-| `deployments.csv` | Harmonized regional deployment series separating industrial robots, cobots, logistics service robots (AMRs), mobile manipulators, and humanoids (`production_installed`, `all_shipments`, `v1_manufacturing_logistics`, `paid_production_v1`, `pilot_demo_other`) | `series, form_factor, deployment_tier, region, period, value, low, high, unit, status, source_type, retrieved_on, note, source` | #8, [empirical-data.md](../docs/empirical-data.md) |
+| `deployments.csv` | Harmonised regional deployment series separating industrial robots, cobots, logistics service robots (AMRs), mobile manipulators, and humanoids (`production_installed`, `all_shipments`, `v1_manufacturing_logistics`, `paid_production_v1`, `pilot_demo_other`) | `series, form_factor, deployment_tier, region, period, value, low, high, unit, status, source_type, retrieved_on, note, source` | #8, [empirical-data.md](../docs/empirical-data.md) |
 | `component_bom.csv` | Component-level BOM costs across form factors, Wright's law learning-rate ranges, and substitution options with cost penalties | `component, form_factor, units_per_robot, unit_cost_usd, low_usd, high_usd, bom_share_pct, learning_rate_pct, learning_rate_low, learning_rate_high, substitute_component, substitution_cost_penalty_pct, period, region, status, source_type, retrieved_on, note, source` | #9, [empirical-data.md](../docs/empirical-data.md) |
 | `supply_chain_capacity.csv` | Global/regional manufacturing capacity, humanoid-equivalent ceilings, `shared` vs `dedicated` designation, regional shares, lead times, expansion rates, and substitution notes | `component, region, capacity_type, annual_component_capacity, humanoid_equiv_ceiling, low_ceiling, high_ceiling, china_share_pct, japan_share_pct, us_europe_share_pct, lead_time_months_china, lead_time_months_west, annual_expansion_rate_pct, capex_per_unit_capacity_usd, period, status, source_type, retrieved_on, substitution_note, source` | #9, [empirical-data.md](../docs/empirical-data.md) |
 | `capability_benchmarks.csv` | Lab benchmarks, real-world evals, commercial pilot reports, and 2022–2026 `MTBI`/intervention historical anchors, recording `measured_by` and `independently_verified` | `record_type, system_or_model, benchmark_or_site, task_cluster, metric, value, low, high, unit, period, measured_by, independently_verified, status, source_type, retrieved_on, note, source` | #10, [capability-benchmarks.md](../docs/capability-benchmarks.md) |
@@ -26,8 +26,9 @@ Per [docs/causal-model.md](../docs/causal-model.md#scope-of-v1):
 
 ## Open data gaps
 
+- `component_bom.csv` mixes sources, so component costs do not sum to `total_bom` and `bom_share_pct` does not equal count × unit cost ÷ total.
 - No audited `MTBI`, `H95`, or supervision-ratio time series exists.
-- No vendor publishes an audited split between paid commercial production humanoids and unpaid/internal/subsidized pilots.
+- No vendor publishes an audited split between paid commercial production humanoids and unpaid/internal/subsidised pilots.
 - Regional breakdown of Counterpoint's V1 manufacturing/logistics humanoid share is unpublished.
-- Exact task-level headcount for China and non-EU IFR Europe remains order-of-magnitude `estimated`.
+- Exact task-level headcount for China and non-EU IFR Europe remains an order-of-magnitude `guess`.
 - No published census counts mobile manipulators under the V1 torso/arm definition.

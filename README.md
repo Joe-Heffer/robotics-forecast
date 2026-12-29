@@ -33,7 +33,7 @@ uv run pytest
 | `backtests/` | Past published forecasts and what happened |
 | `forecasts/` | Append-only prediction log and resolutions |
 | `scenarios/` | Narratives drawn from simulation runs (empty for now) |
-| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md) |
+| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md) |
 
 ## Rules
 

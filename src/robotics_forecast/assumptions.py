@@ -47,6 +47,13 @@ DEPLOYMENT_TIERS = {
     "pilot_demo_other",
 }
 CAPACITY_TYPES = {"shared", "dedicated"}
+TASK_CLUSTERS = {
+    "all",
+    "tote_handling",
+    "palletising",
+    "machine_tending",
+    "kitting_assembly",
+}
 RECORD_TYPES = {
     "lab_benchmark",
     "real_world_eval",
@@ -91,8 +98,10 @@ DATASET_SCHEMAS: dict[str, dict[str, Any]] = {
         "numeric": ("value", "low", "high"),
         "signed_numeric": (),
         "bounds": (("value", "low", "high"),),
+        "key": ("metric", "region", "sector", "task_cluster", "period"),
         "enums": {
             "region": REGIONS,
+            "task_cluster": TASK_CLUSTERS,
             "status": STATUSES,
             "source_type": SOURCE_TYPES,
         },
@@ -130,6 +139,7 @@ DATASET_SCHEMAS: dict[str, dict[str, Any]] = {
         "numeric": ("value", "low", "high"),
         "signed_numeric": (),
         "bounds": (("value", "low", "high"),),
+        "key": ("series", "form_factor", "deployment_tier", "region", "period"),
         "enums": {
             "form_factor": DEPLOY_FORM_FACTORS,
             "deployment_tier": DEPLOYMENT_TIERS,
@@ -188,6 +198,7 @@ DATASET_SCHEMAS: dict[str, dict[str, Any]] = {
             ("unit_cost_usd", "low_usd", "high_usd"),
             ("learning_rate_pct", "learning_rate_low", "learning_rate_high"),
         ),
+        "key": ("component", "form_factor", "region", "period"),
         "enums": {
             "form_factor": FORM_FACTORS,
             "region": REGIONS,
@@ -245,6 +256,7 @@ DATASET_SCHEMAS: dict[str, dict[str, Any]] = {
         ),
         "signed_numeric": (),
         "bounds": (("humanoid_equiv_ceiling", "low_ceiling", "high_ceiling"),),
+        "key": ("component", "region", "period"),
         "enums": {
             "region": REGIONS,
             "capacity_type": CAPACITY_TYPES,
@@ -291,8 +303,16 @@ DATASET_SCHEMAS: dict[str, dict[str, Any]] = {
         "numeric": ("value", "low", "high"),
         "signed_numeric": (),
         "bounds": (("value", "low", "high"),),
+        "key": (
+            "system_or_model",
+            "benchmark_or_site",
+            "task_cluster",
+            "metric",
+            "period",
+        ),
         "enums": {
             "record_type": RECORD_TYPES,
+            "task_cluster": TASK_CLUSTERS,
             "measured_by": MEASURED_BY,
             "independently_verified": YES_NO,
             "status": STATUSES,
@@ -548,6 +568,21 @@ def filter_entries(
     return result
 
 
+def _check_shape(row: dict[Any, Any], prefix: str) -> None:
+    """Reject rows that an unquoted comma or a missing field has shifted."""
+    if None in row or None in row.values():
+        raise ValueError(f"{prefix}: wrong number of fields; quote text with commas")
+
+
+def _check_unique(
+    row: dict[str, str], key: tuple[str, ...], seen: set[tuple], prefix: str
+) -> None:
+    identity = tuple(row[col] for col in key)
+    if identity in seen:
+        raise ValueError(f"{prefix}: duplicate row for {' / '.join(identity)}")
+    seen.add(identity)
+
+
 def validate_observations(
     path: Path | str = "data/observations.csv",
 ) -> list[dict[str, str]]:
@@ -564,8 +599,11 @@ def validate_observations(
                 f"{obs_path}: missing required columns: {', '.join(missing)}"
             )
         rows = list(reader)
+    seen: set[tuple] = set()
     for idx, row in enumerate(rows, start=1):
         prefix = f"{obs_path} row {idx}"
+        _check_shape(row, prefix)
+        _check_unique(row, ("series", "period", "region"), seen, prefix)
         for col in ("series", "period", "unit"):
             if not (row.get(col) or "").strip():
                 raise ValueError(f"{prefix}: {col} is required")
@@ -611,8 +649,11 @@ def validate_dataset(
             )
         rows = list(reader)
     signed = set(schema["signed_numeric"])
+    seen: set[tuple] = set()
     for idx, row in enumerate(rows, start=1):
         prefix = f"{csv_path} row {idx}"
+        _check_shape(row, prefix)
+        _check_unique(row, schema["key"], seen, prefix)
         for col in schema["required"]:
             if not (row.get(col) or "").strip():
                 raise ValueError(f"{prefix}: {col} is required")

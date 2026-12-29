@@ -186,10 +186,10 @@ causal:
   # Use and supervision
   scheduled_hours:
     value: {low: 40, mode: 80, high: 140}
-    status: estimated
+    status: guess
     last_verified: 2026-12-29
     source: https://reemanbot.com/posts/warehouse-automation-roi-calculator-formulas-and-industry-benchmarks
-    rationale: Hours a week, spanning 1-shift (40h), 2-shift mode (80h), and 3-shift/nearly continuous (120-144h). See data/labor_market.csv.
+    rationale: Hours a week, spanning 1-shift (40h), 2-shift mode (80h), and 3-shift/nearly continuous (120-144h). See data/labor_market.csv. The source describes shift patterns. The weights are judgement.
   availability:
     value: 0.88
     status: guess
@@ -220,7 +220,7 @@ causal:
     status: estimated
     last_verified: 2026-12-29
     source: "China: https://www.stats.gov.cn/english/PressRelease/202605/t20260518_1963740.html US: https://www.bls.gov/news.release/ecec.t04.htm Europe: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260331-2"
-    rationale: Fully loaded US$/hr in data/labor_market.csv. China is NBS 2025 production staff (80,739 CNY) × 1.30 on-costs / 2,300 hrs / 7.2 CNY/USD ≈ $6.34/hr. US is BLS ECEC Sept 2026 manufacturing production & material moving ($38.66/hr) + ~7% turnover/training overhead. Europe derives from Eurostat 2025 EU-27 industry adjusted down ~12% for non-EU IFR Europe countries.
+    rationale: Fully loaded US$/hr in data/labor_market.csv. China is NBS 2025 production staff (80,739 CNY) × 1.30 on-costs / 2,300 hrs / 7.2 CNY/USD ≈ $6.34/hr. US is BLS ECEC Sept 2026 manufacturing production & material moving ($38.66/hr) + ~7% turnover/training overhead. Europe is EU-27 industry in 2024 (33.9 euros, Eurostat ddn-20250328-1) raised by the 4.1% rise in EU labour costs in 2025, at the ECB 2025 average of US$1.13, less a guessed 12% for lower-wage countries in the IFR grouping, which gives about $35.
   wage_growth:
     value: {china: 0.04, us: 0.01, europe: 0.01}
     status: guess
@@ -234,10 +234,10 @@ causal:
       china: {tote_handling: 6500, palletising: 2600, machine_tending: 8500, kitting_assembly: 22000}
       us: {tote_handling: 1450, palletising: 550, machine_tending: 930, kitting_assembly: 2100}
       europe: {tote_handling: 2100, palletising: 850, machine_tending: 2300, kitting_assembly: 5800}
-    status: estimated
+    status: guess
     last_verified: 2026-12-29
     source: "US: https://www.bls.gov/ooh/transportation-and-material-moving/hand-laborers-and-material-movers.htm Europe: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20251209-2 China: https://ifr.org/ifr-press-releases/news/robot-density-highest-in-south-korea-singapore-and-germany"
-    rationale: Thousands of full-time workers on tasks not already automated, anchored to BLS OEWS May 2025 (US), Eurostat SBS 2024 EU-27 with IFR Europe adjustment (Europe), and NBS/IFR manufacturing density implied workforce (China). See data/labor_market.csv and docs/empirical-data.md.
+    rationale: Thousands of full-time workers on tasks not already automated, anchored to BLS OEWS May 2025 (US), Eurostat SBS 2024 EU-27 with IFR Europe adjustment (Europe), and NBS/IFR manufacturing density implied workforce (China). See data/labor_market.csv and docs/empirical-data.md. The sources give total employment. The split by task is judgement, and for China and Europe it is an order of magnitude only.
   addressable_scale:
     value: {p10: 0.4, p90: 2.0}
     status: guess
@@ -276,10 +276,10 @@ causal:
     rationale: Price over production cost.
   integration_cost:
     value: {p10: 10000, p90: 60000}
-    status: estimated
+    status: guess
     last_verified: 2026-12-29
     source: https://www.roboticscenter.ai/blog/warehouse-robot-roi
-    rationale: One-off site cost per mobile robot (site mapping, WMS/MES integration, safety sign-off, 3-6 month ramp). See data/labor_market.csv.
+    rationale: One-off site cost per mobile robot (site mapping, WMS/MES integration, safety sign-off, 3-6 month ramp). See data/labor_market.csv. The source puts integration at 50-100% of hardware cost for a first site and gives no figure per robot, so the range is judgement.
   fixed_arm_integration:
     value: 110000
     status: guess
@@ -358,16 +358,16 @@ causal:
     rationale: Most humanoids shipped in 2026 were made in China.
   assembly_growth_limit:
     value: {p10: 0.4, p90: 1.5}
-    status: estimated
+    status: guess
     last_verified: 2026-12-29
     source: https://epoch.ai/blog/how-fast-could-robot-production-scale-up
-    rationale: Largest yearly growth in assembly capacity at normal funding. Epoch AI finds 6-9 mo China greenfield (10-12 mo typical) and 24+ mo West greenfield (6-10 mo auto-plant retrofit). See data/supply_chain_capacity.csv.
+    rationale: Largest yearly growth in assembly capacity at normal funding. Epoch AI finds 6-9 mo China greenfield (10-12 mo typical) and 24+ mo West greenfield (6-10 mo auto-plant retrofit). See data/supply_chain_capacity.csv. The source gives lead times. The growth range is judgement.
   component_capacity_2026:
     value:
       reducers: {p10: 150, p90: 450}
       roller_screws: {p10: 100, p90: 450}
       hands: {p10: 70, p90: 300}
-    status: estimated
+    status: guess
     last_verified: 2026-12-29
     data_ref:
       file: data/observations.csv
@@ -375,13 +375,13 @@ causal:
       period: "2026"
       region: global
     source: https://epoch.ai/blog/how-fast-could-robot-production-scale-up
-    rationale: Humanoid sets a year in thousands (net of shared industrial demand). Epoch AI puts gross ceilings at 500k planetary/cycloidal reducers, 1.0M harmonic reducers, and 1.5M planetary roller screws. Hands remain nascent dedicated supply. See data/supply_chain_capacity.csv for substitution options.
+    rationale: Humanoid sets a year in thousands (net of shared industrial demand). Epoch AI puts gross ceilings at 500k planetary/cycloidal reducers, 1.0M harmonic reducers, and 1.5M planetary roller screws. Hands remain nascent dedicated supply. See data/supply_chain_capacity.csv for substitution options. The sources give gross ceilings. The share left for humanoids is judgement, and no ceiling was found for hands.
   component_growth_limit:
     value: {p10: 0.30, p90: 1.00}
     status: estimated
     last_verified: 2026-12-29
     source: https://epoch.ai/blog/how-fast-could-robot-production-scale-up
-    rationale: Largest yearly growth in component capacity at normal funding. Epoch AI estimates 2x reducer output by 2028 and 4x by 2030 (~41%/yr) as a baseline floor, and up to 10-30x over 3-4 years under a demand shock.
+    rationale: Largest yearly growth in component capacity at normal funding. Epoch AI estimates 2x reducer output by 2028 and 4x by 2030 (~41%/yr) as a baseline floor, and 10-30x as plausible under a demand shock.
   component_intensity:
     value:
       humanoid: {reducers: 1.0, roller_screws: 0.5, hands: 0.8}
