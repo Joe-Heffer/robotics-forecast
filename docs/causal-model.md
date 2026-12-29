@@ -1,6 +1,6 @@
 # Causal model (draft)
 
-The definitions on this page are settled for version 1 (V1). The model itself is a design, and none of it is implemented.
+These are working definitions for version 1 (V1), to be refined as better sources turn up. The model itself is a design, and none of it is implemented.
 
 ```mermaid
 flowchart LR
@@ -59,7 +59,7 @@ Every model, including the baseline, must report these two series for each calen
 | **Annual humanoid shipments** | Humanoids shipped worldwide, for all uses | robots per year | Counterpoint’s global tracker, or IDC if Counterpoint stops publishing |
 | **Annual industrial robot installations** | Industrial robots installed worldwide, as counted by the IFR | robots per year | IFR *World Robotics* |
 
-The baseline meets this for humanoids to 2035. Its industrial series stops at 2030 and still needs extending to 2035.
+The baseline runs both series to 2035. The IFR’s own forecast stops at 2029, so industrial figures after that are extrapolation.
 
 **Do not add the two series together.** They can overlap. The IFR [counts the arm of a mobile manipulator](https://ifr.org/img/worldrobotics/Definition_Service_Robots_2026.pdf) as an industrial robot and its platform as a service robot. How it counts humanoids has not been established.
 
@@ -202,7 +202,7 @@ All are compared on the two [required outputs](#required-outputs). If the causal
 
 ## Roadmap
 
-1. Agree this diagram. The definitions are settled above.
+1. Agree this diagram. The working definitions are above.
 2. Source the dataset, including component supply, regional figures and wages.
 3. Implement unit economics, then supply, demand and capability.
 4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis.

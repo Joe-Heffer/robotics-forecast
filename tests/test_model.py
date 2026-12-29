@@ -33,6 +33,11 @@ def test_medians_match_first_published_forecast(paths, series, year, median):
     assert np.median(paths[series][year]) == pytest.approx(median, rel=0.02)
 
 
+def test_both_series_run_to_2035(paths):
+    for series in ("humanoid", "industrial"):
+        assert list(paths[series]) == list(range(2026, 2036))
+
+
 def test_certain_growth_without_noise(register):
     r = copy.deepcopy(register)
     r["samples"] = 100

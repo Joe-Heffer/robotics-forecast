@@ -29,7 +29,7 @@ def humanoid(register: dict[str, Any], rng: np.random.Generator) -> Paths:
 
 
 def industrial(
-    register: dict[str, Any], rng: np.random.Generator, end: int = 2030
+    register: dict[str, Any], rng: np.random.Generator, end: int = 2035
 ) -> Paths:
     """Simulate annual industrial robot installations, in thousands."""
     a, n = values(register, "industrial"), register["samples"]

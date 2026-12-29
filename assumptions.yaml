@@ -45,4 +45,4 @@ industrial:
   growth_after_2026:
     value: {median: 1.045, log_sd: 0.07, persistent_log_sd: 0.02}
     status: guess
-    rationale: Shaded down from the IFR's 7% a year to 2029.
+    rationale: Shaded down from the IFR's 7% a year to 2029, then held to 2035 with no published forecast to check it.
