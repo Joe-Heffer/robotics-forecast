@@ -26,6 +26,43 @@ Work proceeds as a repeatable five-stage loop mapped to the repository layout:
 5. **Derive scenarios and invite external criticism (`scenarios/`).**
    Draw narrative scenarios directly from simulation regimes (such as a data flywheel, a component or tariff bottleneck, or a reliability plateau), each paired with measurable early-warning signs. Invite domain specialists to challenge assumptions through pull requests.
 
+## North Star KPIs
+
+A good forecasting metric must separate real-world capability and economic impact from lab demos.
+
+### Existing metrics and their blind spots
+
+| Domain | Existing metrics / benchmarks | What they capture well | Blind spot for forecasting |
+|---|---|---|---|
+| **Generalist capability** | **Physical Task Horizon** (Physical Intelligence, inspired by METR's Time Horizon) | Difficulty of multi-step physical tasks (measured by human teleoperation length at 50% progress) | 50% progress is far below commercial viability, and single-episode progress ignores drift over continuous shifts |
+| **Deployment reliability** | **MTBI** (Mean Time Between Interventions) & **TPH** (Tasks per Hour) under continuous-run protocols | Speed–reliability trade-off during sustained back-to-back operation | Rarely reported on a common task suite across vendors |
+| **Policy benchmarks** | **LIBERO**, **SimplerEnv**, **RoboCasa**, **BEHAVIOR**, **RoboArena**, **RoboDojo** | Reproducible model comparison (sim) and distributed real-world pairwise ranking (RoboArena) | Sim benchmarks saturate quickly; pairwise rankings do not directly give commercial reliability or cost |
+| **Market adoption** | **IFR** installations, operational stock & robot density; **Counterpoint / IDC** humanoid shipments | Macro industrial scale and regional density | Shipment counts blur paid production deployments with R&D, demo and teleoperated units |
+| **Self-driving labs (SDLs)** | **SDL Autonomy Levels** (hardware 0–3, software 0–5); **Acceleration & Enhancement Factors** | Degree of automation and active-learning speedup over manual/random baselines | Focus on narrow optimisation loops; under-report physical failure rates, assay bottlenecks and cost per experiment |
+
+### Our North Star metrics
+
+To bridge capability, economics and real-world scale, this project tracks two North Star triads plus leading bottleneck indicators.
+
+#### 1. General-purpose robotics (factories, warehouses and services)
+
+1. **Reliable Autonomous Horizon (H95 / MTBI):** The longest unseen multi-step physical workflow completed—or continuous unattended shift sustained—at **≥95% reliability** without human intervention. This adapts the METR Time Horizon to physical work, where failures break hardware or halt lines.
+2. **Cost per human-equivalent useful hour (US$/hr):** `(robot cost + supervision + integration) / (hours used × relative speed × uptime)`. Adoption accelerates when this crosses local fully loaded wages.
+3. **Autonomous paid robot-hours per year:** Total operating hours of paid, non-teleoperated commercial work. This strips out R&D units, demos and hidden teleoperation from shipment totals.
+
+#### 2. Self-driving laboratories (autonomous science)
+
+1. **Unattended campaign horizon (Lab MTBI):** Continuous closed-loop operation without human intervention—tracking regime shifts from *hours* → *overnight* → *weekend* → *multi-week*.
+2. **Cost and wall-clock time per validated closed-loop experiment:** End-to-end cost and turnaround across *plan → synthesise/prepare → characterise → update model*, exposing when characterisation or reagents replace robot motion as the binding constraint.
+3. **Validated experiments per week per researcher:** Measures the real leverage multiplier on human scientists, anchored to independently reproducible results rather than raw assay counts.
+
+#### 3. Leading bottleneck indicators
+
+* **Unit production cost at volume** (US$/robot, tracking Wright's law)
+* **Binding component supply ceiling** (robots/year, e.g. harmonic reducers, roller screws, dexterous hands)
+* **Supervision ratio** (human teleoperation/intervention minutes per robot operating hour)
+* **Commercial payback period** (months)
+
 ## Scientific research: self-driving laboratories and autonomous experiments
 
 Autonomous science is a high-leverage domain for robotics forecasting because its economics and feedback loops differ from factories and warehouses:
@@ -39,4 +76,4 @@ Autonomous science is a high-leverage domain for robotics forecasting because it
 ### Planned integration
 
 * **Version 1 (current):** Factories and warehouses (humanoids and mobile manipulators) to 2035.
-* **Version 2 (autonomous science track):** Extend `docs/causal-model.md`, `data/observations.csv` and `forecasts/predictions.csv` to track SDL metrics—unattended autonomy horizon (hours between interventions), cost per experiment, protocol breadth (liquid vs. solid and multi-step synthesis), characterisation bottlenecks, and commercial R&D adoption.
+* **Version 2 (autonomous science track):** Extend `docs/causal-model.md`, `data/observations.csv` and `forecasts/predictions.csv` to track the SDL North Star KPIs above alongside commercial R&D adoption.
