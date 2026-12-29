@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+      - run: uv run robotics-forecast simulate
+      - run: uv run robotics-forecast backtest
+      - run: uv run robotics-forecast score
+      - name: Check that the prediction log is append-only
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_commit=$(git merge-base "$BASE" HEAD)
+          if git cat-file -e "$base_commit:forecasts/predictions.csv" 2>/dev/null; then
+            if [ ! -f forecasts/predictions.csv ]; then
+              echo "predictions.csv is append-only and cannot be deleted."
+              exit 1
+            fi
+            base_lines=$(git show "$base_commit:forecasts/predictions.csv" | wc -l)
+            if ! diff -u <(git show "$base_commit:forecasts/predictions.csv") <(head -n "$base_lines" forecasts/predictions.csv); then
+              echo "predictions.csv is append-only: add new rows at the end instead of editing, deleting, or inserting earlier rows."
+              exit 1
+            fi
+          fi

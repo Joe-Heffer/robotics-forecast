@@ -1,0 +1,14 @@
+series,period,value,unit,note,source
+industrial_installations,2016,304000,robots,Rounded,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_installations,2017,400000,robots,Rounded,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_installations,2018,423000,robots,Rounded,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_installations,2019,391000,robots,Rounded,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_installations,2020,394000,robots,Rounded,https://ifr.org/downloads/press2018/2022_WR_show_version.pdf
+industrial_installations,2021,517385,robots,,https://www.automation.com/article/ifr-presents-world-robotics-report-2022
+industrial_installations,2022,553052,robots,,https://ifr.org/ifr-press-releases/news/world-robotics-2023-report-asia-ahead-of-europe-and-the-americas
+industrial_installations,2023,541302,robots,,https://ifr.org/img/worldrobotics/Executive_Summary_WR_2024_Industrial_Robots.pdf
+industrial_installations,2024,542076,robots,,https://ifr.org/img/worldrobotics/Executive_Summary_WR_2025_Industrial_Robots.pdf
+industrial_installations,2025,603307,robots,,https://ifr.org/img/worldrobotics/Executive_Summary_WR_2026_-_Industrial_Robots.pdf
+humanoid_shipments,2025,16000,robots,Approximate; TrendForce via a secondary source,https://unscarcity.ai/a/humanoid-robots
+humanoid_shipments,2026-01/2026-09,38000,robots,Floor; Counterpoint via trade press,https://www.humanoidsdaily.com/news/counterpoint-q3-2026-humanoid-shipments-agibot-ubtech
+humanoid_reducer_ceiling,2026,500000,robots per year,Epoch AI estimate assuming all supply goes to humanoids,https://epoch.ai/blog/how-fast-could-robot-production-scale-up
