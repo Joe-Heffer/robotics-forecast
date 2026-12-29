@@ -19,7 +19,7 @@ Error is CRPS on the logarithm of the outcome, averaged so that each domain coun
 | Volumes | Cost and supply | Cost and supply | No change | Cost and supply |
 | Costs | Trend line | Trend line | Cost and supply | Cost and supply |
 
-This does not change the published forecasts. The trend line supplies them until issue 32 is settled.
+The [decision record](decision-record.md) says how this sets the published forecasts.
 
 ### Limits of these results
 

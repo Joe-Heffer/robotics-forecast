@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from robotics_forecast import analysis, assumptions, causal, cli
+from robotics_forecast import analysis, assumptions, causal, cli, fitting
 from robotics_forecast.causal import Loops, simulate
 
 ROOT = Path(__file__).parent.parent
@@ -252,7 +252,7 @@ def test_sensitivity_finds_the_driver(register, default):
 def test_fit_drops_runs_with_too_much_demand_in_2026(register):
     keen = {"mtbi_2026": {"p10": 2, "p90": 100}, "adoption_external": 0.3}
     prior = simulate(register, n=N, overrides=keen)
-    fitted = analysis.fit(register, prior)
+    fitted = fitting.fit(register, prior)
     assert fitted.effective_runs < N
     after = fitted.result.economic_demand_2026.mean()
     assert after < prior.economic_demand_2026.mean()

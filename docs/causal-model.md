@@ -1,6 +1,6 @@
 # Causal model
 
-These are working definitions for version 1 (V1), to be refined as better sources turn up. A first version is implemented in `src/robotics_forecast/causal.py`. See [how it works](#implementation) and [what it shows](causal-results.md). The trend line still supplies the published forecasts.
+These are working definitions for version 1 (V1), to be refined as better sources turn up. A first version is implemented in `src/robotics_forecast/causal.py`. See [how it works](#implementation) and [what it shows](causal-results.md). The [decision record](decision-record.md) says which model supplies each published forecast.
 
 ```mermaid
 flowchart LR
@@ -218,7 +218,7 @@ Humanoids sold for other uses also add to cumulative output, and may add to depl
 * The causal model with costs and supply limits only (`--supply-only`).
 * The full causal model.
 
-All are compared on the two [required outputs](#required-outputs). If the causal model cannot beat the trend line in backtests, use the trend line. The [decision rule](decision-rule.md) sets the test, and `robotics-forecast tournament` applies it.
+All are compared on the two [required outputs](#required-outputs). The [decision rule](decision-rule.md) sets the test for replacing a simpler model, `robotics-forecast tournament` applies it, and the [decision record](decision-record.md) gives the result.
 
 ## Open questions
 

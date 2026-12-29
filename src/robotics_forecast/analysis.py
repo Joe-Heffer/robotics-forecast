@@ -1,6 +1,5 @@
-"""Summaries, comparisons, sensitivity and a history check for the causal model."""
+"""Summaries, comparisons and sensitivity for the causal model."""
 
-from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
@@ -401,51 +400,3 @@ def trend_variance(register: dict[str, Any], year: int) -> list[Row]:
         for name, part in parts.items()
     ]
     return sorted(rows, key=lambda row: -row["share"])
-
-
-@dataclass
-class Fit:
-    result: causal.Result
-    index: np.ndarray
-    effective_runs: float
-    narrowed: list[Row]
-
-
-def fit(register: dict[str, Any], prior: causal.Result, log_sd: float = 0.5) -> Fit:
-    """Down-weight runs that contradict 2026.
-
-    The check is one-sided. Payback alone cannot have called for more humanoids in
-    2026 than were delivered for paid V1 work. Falling short is no contradiction,
-    because pilots are bought for other reasons. `log_sd` allows for source error.
-    """
-    p = prior.inputs
-    three = sum(p[f"v1_region_split.{r}"] for r in REGIONS)
-    paid = p["shipments_2026"] * p["v1_share_of_shipments"] * three
-    paid = paid * p["paid_share_2026"]
-    excess = np.log(np.maximum(prior.economic_demand_2026 / paid, 1))
-    weight = np.exp(-0.5 * (excess / log_sd) ** 2)
-    weight /= weight.sum()
-    n = len(weight)
-    # Systematic resampling adds less noise than independent draws.
-    rng = np.random.default_rng([register["seed"], 1])
-    points = (rng.random() + np.arange(n)) / n
-    index = np.minimum(np.searchsorted(np.cumsum(weight), points), n - 1)
-    result = causal.simulate(register, prior.loops, inputs=causal.resample(p, index))
-    narrowed = []
-    for name, value in p.items():
-        if name.split(".")[0] not in register["causal"]:
-            continue
-        if not isinstance(value, np.ndarray):
-            continue
-        before, after = quantiles(value), quantiles(value[index])
-        narrowed.append(
-            {
-                "input": name,
-                "before": before.tolist(),
-                "after": after.tolist(),
-                "width": float((after[2] - after[0]) / (before[2] - before[0])),
-                "distance": distance(value, value[index]),
-            }
-        )
-    narrowed.sort(key=lambda row: -row["distance"])
-    return Fit(result, index, float(1 / (weight**2).sum()), narrowed)

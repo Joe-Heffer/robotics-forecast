@@ -4,11 +4,7 @@ These results come from the first version of the [causal model](causal-model.md#
 
 ## Decision
 
-**The trend line keeps supplying the published forecasts, for both required outputs and every horizon.**
-
-* The full causal model has not been scored on past data. Only two years of humanoid shipments are in `data/`. Its cost and supply parts have been [tested on other technologies](backtest-results.md).
-* It copies industrial installations from the trend line, so it ties there.
-* The project’s rule is to use the trend line unless the causal model beats it in backtests. The [decision rule](decision-rule.md) was fixed before the backtests were run.
+**The full causal model does not supply the published forecasts.** It has no backtest on either required output. The [decision record](decision-record.md) names the model used for each output, and the results below are for the full causal model.
 
 ## Forecast
 
@@ -67,15 +63,16 @@ Rank correlation with the result, from `robotics-forecast sensitivity`:
 
 Growth in other uses lowers V1 hours because those humanoids compete for the same parts. Better evidence would help most on other uses, component expansion, and `MTBI` over time. The rankings depend on the ranges given to each guess, and inputs with a single fixed value cannot appear. Those include the size of each task group, wages and tariffs. `sensitivity --fixed` tests them by moving each one 10%. See the [ranking by year](backtest-results.md#which-inputs-to-research-first).
 
-## Check against 2026
+## Check against history
 
-`robotics-forecast fit` gives less weight to runs in which payback alone would have called for more humanoids in 2026 than were delivered for paid V1 work. It uses shipment data to September 2026.
+Matching the model to 2025 and 2026 leaves 34 of 36 uncertain inputs as judgement. It raises the 2035 shipment median from 955,000 to 1,217,000, on the strength of one estimated figure for 2025. The fitted runs are not the default. See the [history match](decision-record.md#history-match).
 
-The check removes almost nothing: 49,866 effective runs of 50,000 remain, and all 37 uncertain inputs are left as judgement. In most runs the economics call for almost no humanoids in 2026. The model therefore treats that year’s deliveries as pilots bought for other reasons.
+In most runs the economics call for almost no humanoids in 2026. The model therefore treats that year’s deliveries as pilots bought for other reasons.
 
 ## Known faults
 
 * 2026 has to be imposed, because payback does not explain it.
+* Extended back a year, the model explains growth from 2025 to 2026 in only 3% of runs.
 * Reliability has no published evidence, and it drives both cost and capability.
 * Wages in China are an average for production staff. Large factories on the coast pay more, so parity there may come sooner.
 * The model leaves out Japan and South Korea as makers.

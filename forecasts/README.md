@@ -30,7 +30,7 @@ Give each long-term question an earlier one that would show whether it is on tra
 
 ## Log what a model says
 
-`uv run robotics-forecast propose` shows each model’s answer beside the logged forecast. Nothing is written to the log. Queries are in `src/robotics_forecast/translate.py`.
+`uv run robotics-forecast propose` shows each model’s answer beside the logged forecast. An asterisk marks the model that the [decision record](../docs/decision-record.md) chooses for that output. Nothing is written to the log. Queries are in `src/robotics_forecast/translate.py`.
 
 * **Direct answers** come from a series that the source also reports. `propose --rows` prints rows for `predictions.csv` and then `provenance.csv`. Review them and add them unchanged. The `id` is the question’s with a suffix: `F13-baseline`, `F13-supply` or `F13-causal`. They share the question’s rules, topic and result, so they need no other rows.
 * **Related figures** are context for a judged forecast. A model can say how often `MTBI` passes 20 hours, but the question also needs someone to publish it. These are never logged as forecasts.

@@ -57,7 +57,9 @@ def test_site_fixes_backtest_units_and_industrial_axis(tmp_path):
 def test_site_includes_causal_sections_and_datasets(tmp_path):
     page = _build_fast(tmp_path)
     for expected in (
-        "Causal V1 median",
+        "Full causal median",
+        "Trend-line median",
+        "the cost and supply model",
         "Paid autonomous robot-hours",
         "US cost per useful hour vs. wage",
         "What limits humanoid output over time?",
