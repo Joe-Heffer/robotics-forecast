@@ -1,6 +1,6 @@
 # Plan: observations, metrics and forecasts for self-driving laboratories
 
-Status: proposal, 29 December 2026. Nothing here has been added to `data/` or `forecasts/`.
+Status: proposal, 29 December 2026. Nine of the forecasts are logged as F21 to F29. Nothing has been added to `data/`.
 
 This plan covers issues [#22](https://github.com/Joe-Heffer/robotics-forecast/issues/22) (dataset), [#24](https://github.com/Joe-Heffer/robotics-forecast/issues/24) (forecasts) and the laboratory part of [#33](https://github.com/Joe-Heffer/robotics-forecast/issues/33) (near-term questions). The full dataset and any laboratory model stay deferred until the V1 decision in [#32](https://github.com/Joe-Heffer/robotics-forecast/issues/32). Forecasts and a small set of anchor observations can go ahead now, because they need no model and forecasts only become useful once time has passed.
 
@@ -109,7 +109,7 @@ Start with about 15 systems: the anchors above, then others chosen for spread ac
 
 ## Forecasts
 
-These 12 draft questions use temporary IDs. The probabilities are judgement, set by Claude on 29 December 2026, with no model and no track record.
+Nine of these 12 questions are in the [log](../forecasts/predictions.csv), under the F numbers shown. The log takes precedence if the wording differs. S05, S07 and S08 are drafts. The probabilities are judgement, set by Claude on 29 December 2026, with no model and no track record.
 
 Rules for all questions:
 
@@ -121,28 +121,28 @@ Rules for all questions:
 
 | ID | Question | Probability | Resolves by | Source | Basis |
 |---|---|---|---|---|---|
-| S01 | Google DeepMind states that its automated materials laboratory in the UK is running experiments, by 31 December 2027 | 0.78 | 2028-03-31 | Google DeepMind | [Planned for 2026](https://deepmind.google/blog/strengthening-our-partnership-with-the-uk-government-to-support-prosperity-and-security-in-the-ai-era/). I found no report that it has opened. |
-| S02 | Ginkgo or Novo states that the autonomous laboratory sold to Novo is in use at Waltham, by 31 December 2027 | 0.50 | 2028-03-31 | Ginkgo filings and releases | Sale announced in 2026. Delay and silence are both plausible. |
-| S03 | Ginkgo announces the sale of an autonomous laboratory to a second drug maker with annual revenue above $10 billion, by 31 December 2027 | 0.50 | 2028-03-31 | Ginkgo filings and releases | One such sale so far |
-| S04 | Lila Sciences announces a closed funding round of $1 billion or more, by 31 December 2027 | 0.50 | 2028-01-31 | Lila | Talks were reported in June 2026, with no announced close found |
+| S01 (F21) | Google DeepMind states that its automated materials laboratory in the UK is running experiments, by 31 December 2027 | 0.78 | 2028-03-31 | Google DeepMind | [Planned for 2026](https://deepmind.google/blog/strengthening-our-partnership-with-the-uk-government-to-support-prosperity-and-security-in-the-ai-era/). I found no report that it has opened. |
+| S02 (F22) | Ginkgo or Novo states that the autonomous laboratory sold to Novo is in use at Waltham, by 31 December 2027 | 0.50 | 2028-03-31 | Ginkgo filings and releases | Sale announced in 2026. Delay and silence are both plausible. |
+| S03 (F23) | Ginkgo announces the sale of an autonomous laboratory to a second drug maker with annual revenue above $10 billion, by 31 December 2027 | 0.50 | 2028-03-31 | Ginkgo filings and releases | One such sale so far |
+| S04 (F24) | Lila Sciences announces a closed funding round of $1 billion or more, by 31 December 2027 | 0.50 | 2028-01-31 | Lila | Talks were reported in June 2026, with no announced close found |
 | S05 | A paper or preprint first posted in 2027 reports a closed-loop physical campaign of 168 hours or more with no human touch, including restocking | 0.15 | 2028-03-31 | The paper, which must state this | Two of the longest runs above do not establish it |
 
 ### Medium term (event in 2028 to 2030)
 
 | ID | Question | Probability | Resolves by | Source | Basis |
 |---|---|---|---|---|---|
-| S06 | As S05, for papers first posted from 2027 to 2029 | 0.45 | 2030-03-31 | As S05 | More systems and more time |
+| S06 (F25) | As S05, for papers first posted from 2027 to 2029 | 0.45 | 2030-03-31 | As S05 | More systems and more time |
 | S07 | A paper first posted from 2027 to 2028 reports both the number of unplanned interventions and the operating hours for an SDL run for 1,000 hours or more | 0.30 | 2029-03-31 | The paper | Tests whether Lab `MTBI` becomes measurable |
 | S08 | A paper first posted from 2027 to 2028 reports SDL cost per experiment with labour, equipment and consumables shown separately | 0.55 | 2029-03-31 | The paper | Tests whether cost becomes measurable |
-| S09 | A named laboratory customer outside the maker’s group confirms that it pays for a humanoid that handles samples or runs instruments, by 31 December 2028 | 0.40 | 2029-03-31 | The customer | No such case found. Uses the V1 definition of a humanoid, which includes wheeled ones. |
-| S10 | PNNL states that M2PC is open to outside users, by 31 December 2029 | 0.45 | 2030-03-31 | PNNL | Planned for 2029. Large building projects often run late. |
-| S11 | Lila Sciences or Periodic Labs enters insolvency, closes, or is sold for less than it raised, by 31 December 2029 | 0.17 | 2030-03-31 | Company or court records | Well funded, with little public evidence of revenue |
+| S09 (F26) | A named laboratory customer outside the maker’s group confirms that it pays for a humanoid that handles samples or runs instruments, by 31 December 2028 | 0.40 | 2029-03-31 | The customer | No such case found. Uses the V1 definition of a humanoid, which includes wheeled ones. |
+| S10 (F27) | PNNL states that M2PC is open to outside users, by 31 December 2029 | 0.45 | 2030-03-31 | PNNL | Planned for 2029. Large building projects often run late. |
+| S11 (F28) | Lila Sciences or Periodic Labs enters insolvency, closes, or is sold for less than it raised, by 31 December 2029 | 0.17 | 2030-03-31 | Company or court records | Well funded, with little public evidence of revenue |
 
 ### Long term
 
 | ID | Question | Probability | Resolves by | Source | Basis |
 |---|---|---|---|---|---|
-| S12 | A company sells a product and states that an SDL first identified its composition, by 31 December 2031 | 0.45 | 2032-03-31 | The seller | No such product found. Moving from discovery to production is slow, but the test counts niche products such as reagents. |
+| S12 (F29) | A company sells a product and states that an SDL first identified its composition, by 31 December 2031 | 0.45 | 2032-03-31 | The seller | No such product found. Moving from discovery to production is slow, but the test counts niche products such as reagents. |
 
 Related questions must not be counted as independent evidence of skill:
 
@@ -151,17 +151,17 @@ Related questions must not be counted as independent evidence of skill:
 * **Unattended running:** S05 and S06. S05 implies S06, so its probability must never be higher.
 * **Reporting:** S07 and S08
 
-S05, S07 and S08 can only be settled as “no” by a search. Fix the search terms and databases before logging them.
+S05, S06, S07 and S08 can only be settled as “no” by a search. Fix the search terms and databases before logging S05, S07 and S08, and before F25 (S06) resolves.
 
 ## Order of work
 
 | Step | Work | When |
 |---|---|---|
 | 1 | Agree the definitions above, then update the vision document | Now |
-| 2 | Review the 12 questions and log those accepted, as F21 onwards | Now, under #33 |
+| 2 | Fix a search method, then log S05, S07 and S08. The other nine are logged. | Next, under #33 |
 | 3 | Enter the checked anchors, with the new file and a test for its columns | Now, if a small exception to the #22 deferral is acceptable |
 | 4 | Extend to about 15 systems and sample 50 recent papers for the reporting share | After #32 |
 | 5 | Calculate which of the four stages sets throughput (#23) | After step 4 |
 | 6 | Add model-based forecasts of the three North Star metrics | Only if step 4 finds enough data |
 
-The prediction log cannot be edited after merging, so step 2 needs a decision on wording and probabilities first. The log has no column for the resolution source. Until [#21](https://github.com/Joe-Heffer/robotics-forecast/issues/21) adds one, name the source in the `question` text and start `reason` with “Judgement”.
+The prediction log cannot be edited after merging. It has no column for the resolution source. Until [#21](https://github.com/Joe-Heffer/robotics-forecast/issues/21) adds one, name the source in the `question` text and start `reason` with “Judgement”.

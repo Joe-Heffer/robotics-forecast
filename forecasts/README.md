@@ -7,4 +7,6 @@
 
 The first 20 probabilities were set by Claude on 29 December 2026, using judgement and the baseline simulation. They have no track record.
 
+F21 to F29 cover self-driving laboratories. Claude set them on the same day by judgement alone. The [plan](../docs/self-driving-labs.md#forecasts) gives their sources, what happens if a source stops publishing, and which questions are related. If there is no public evidence by `resolves_by`, the answer is no.
+
 Scoring uses the last prediction made before each question resolved. After 20 or more have resolved, check calibration as well as the mean Brier score.

@@ -19,3 +19,12 @@ F17,2026-12-29,0.20,2028-12-31,"An independent test shows one general robot mode
 F18,2026-12-29,0.50,2030-12-31,"An independent test shows one general robot model reaching 95% success on 50 or more unseen physical tasks, with no task-specific training, by the end of 2030",Initial forecast
 F19,2026-12-29,0.25,2030-12-31,"IFR reports 806,000 or more industrial installations for 2029",Initial forecast
 F20,2026-12-29,0.65,2028-12-31,At least one humanoid maker that raised over $500m enters insolvency or is sold for less than it raised by the end of 2028,Initial forecast
+F21,2026-12-29,0.78,2028-03-31,"Google DeepMind states that its automated materials laboratory in the UK is running experiments, by 31 December 2027","Judgement: planned for 2026, but no report found that it has opened"
+F22,2026-12-29,0.50,2028-03-31,"Ginkgo or Novo states that the autonomous laboratory sold to Novo is in use at Waltham, by 31 December 2027",Judgement: sale announced in 2026; delay and silence are both plausible
+F23,2026-12-29,0.50,2028-03-31,"Ginkgo announces the sale of an autonomous laboratory to a second drug maker with annual revenue above $10 billion, by 31 December 2027",Judgement: one such sale so far
+F24,2026-12-29,0.50,2028-01-31,"Lila Sciences announces a closed funding round of $1 billion or more, by 31 December 2027","Judgement: talks reported in June 2026, no announced close found"
+F25,2026-12-29,0.45,2030-03-31,"A paper or preprint first posted from 2027 to 2029 states that a closed-loop physical laboratory campaign ran for 168 hours or more with no human touch, including restocking",Judgement: no run found that establishes this
+F26,2026-12-29,0.40,2029-03-31,"A named laboratory customer outside the maker's group confirms that it pays for a humanoid (V1 definition) that handles samples or runs instruments, by 31 December 2028",Judgement: no such case found
+F27,2026-12-29,0.45,2030-03-31,"PNNL states that its M2PC autonomous laboratory is open to outside users, by 31 December 2029",Judgement: planned for 2029; large building projects often run late
+F28,2026-12-29,0.17,2030-03-31,"Company or court records show that Lila Sciences or Periodic Labs entered insolvency, closed, or was sold for less than it raised, by 31 December 2029","Judgement: well funded, with little public evidence of revenue"
+F29,2026-12-29,0.45,2032-03-31,"A company sells a product and states that a self-driving laboratory first identified its composition, by 31 December 2031",Judgement: no such product found; the test counts niche products
