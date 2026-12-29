@@ -60,9 +60,9 @@ Median humanoid shipments, in thousands. Distance from the trend line runs from 
 | No change | 56 | 56 | 56 | 0.85 |
 | Trend line | 96 | 292 | 968 | 0 |
 | Cost and supply | 89 | 255 | 844 | 0.22 |
-| Full causal | 87 | 244 | 955 | 0.24 |
+| Full causal | 87 | 244 | 967 | 0.24 |
 
-Supply limits explain most of the gap. Removing them raises the 2030 median from 244 to 331. AI progress matters only by 2035 (844 to 1,026), and the data loop adds almost nothing. These runs show disagreement. They say nothing about which model is right.
+Supply limits explain most of the gap. Removing them raises the 2030 median from 244 to 333. AI progress matters only by 2035 (844 to 1,035), and the data loop adds almost nothing. These runs show disagreement. They say nothing about which model is right.
 
 ## Which inputs to research first
 
@@ -73,20 +73,20 @@ The table shows the share of variance that would go if each input were known, av
 | 1 | `mtbi_2026` (45%) | `mtbi_2026` (20%) | `mtbi_annual_growth` (16%) |
 | 2 | `annual_log_sd` (9%) | `mtbi_annual_growth` (17%) | `mtbi_ceiling` (13%) |
 | 3 | `monitoring_half_mtbi` (7%) | `other_use_growth` (9%) | `other_use_growth` (10%) |
-| 4 | `other_use_growth` (6%) | `monitoring_half_mtbi` (8%) | `integration_cost` (4%) |
-| 5 | `scheduled_hours` (5%) | `annual_log_sd` (4%) | `mtbi_2026` (4%) |
-| 6 | `mtbi_annual_growth` (3%) | `mtbi_ceiling` (4%) | `adoption_external` (4%) |
-| 7 | `paid_share_2026` (2%) | `scheduled_hours` (3%) | `scheduled_hours` (4%) |
+| 4 | `other_use_growth` (6%) | `monitoring_half_mtbi` (8%) | `mtbi_2026` (4%) |
+| 5 | `scheduled_hours` (5%) | `annual_log_sd` (4%) | `adoption_external` (4%) |
+| 6 | `mtbi_annual_growth` (3%) | `mtbi_ceiling` (4%) | `component_growth_limit` (3%) |
+| 7 | `paid_share_2026` (2%) | `scheduled_hours` (3%) | `scheduled_hours` (3%) |
 | 8 | `intervention_minutes` (2%) | `adoption_external` (2%) | `annual_log_sd` (3%) |
-| 9 | `humanoid.slump` (2%) | `integration_cost` (2%) | `monitoring_half_mtbi` (3%) |
-| 10 | `mobile_manipulators_2026` (1%) | `humanoid_cost_2026` (2%) | `component_growth_limit` (3%) |
+| 9 | `humanoid.slump` (2%) | `humanoid_cost_2026` (2%) | `monitoring_half_mtbi` (3%) |
+| 10 | `mobile_manipulators_2026` (1%) | `integration_cost` (2%) | `humanoid_cost_2026` (3%) |
 
 1. **Reliability (issue 10)** leads in every year. Logs of interventions and hours from working sites would help most.
-2. **Shipments by use (issue 8)** come next. Growth outside factories and warehouses drives about 35% of the variance in 2035 shipments, and the data are fairly easy to get.
-3. **Growth of parts makers (issue 13)** drives 10% of the variance in 2035 shipments.
+2. **Shipments by use (issue 8)** come next. Growth outside factories and warehouses drives about 34% of the variance in 2035 shipments, and the data are fairly easy to get.
+3. **Growth of parts makers (issue 13)** drives 11% of the variance in 2035 shipments.
 
 For shipments alone, use `sensitivity --by shipments`. Reliability hardly matters there, because most humanoids go to other uses.
 
-**Fixed inputs** have no range, so they cannot appear above. `other_use_growth_decay` was one until it was given a range (0.80 to 0.96, most likely 0.88), because moving it from 10% below to 10% above changed the 2035 shipment median by 87%. `good_output_share` (0.90 to 0.995, most likely 0.97) and `availability` (0.78 to 0.95, most likely 0.88) were also given ranges after the same test showed large impacts on 2035 US cost (−46%) and paid hours (+25%). Of those still fixed, `origin_cost` matters most for paid hours (−21%, US cost +10%) and `mtbi_task_factor` / `mtbi_type_factor` for `MTBI` (+10%).
+**Fixed inputs** have no range, so they cannot appear above. `other_use_growth_decay` was one until it was given a range (0.80 to 0.96, most likely 0.88), because moving it from 10% below to 10% above changed the 2035 shipment median by 87%. `good_output_share` (0.90 to 0.995, most likely 0.97) and `availability` (0.78 to 0.95, most likely 0.88) were given ranges for the same reason. The test on `good_output_share` lowered the 2035 US cost median by 46%, and the test on `availability` raised paid hours by 25%. Neither reaches the top ten above. Of those still fixed, `origin_cost` matters most for use. The same test on it lowers paid hours by 21% and raises US cost by 10%. `mtbi_task_factor` and `mtbi_type_factor` each raise `MTBI` by 10%.
 
 Rankings depend on the range given to each guess. The `feasibility` ratings in the report are rough judgements.

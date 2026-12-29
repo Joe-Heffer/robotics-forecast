@@ -183,7 +183,7 @@ causal:
   good_output_share:
     value: {low: 0.90, mode: 0.97, high: 0.995}
     status: guess
-    rationale: Right-first-time rate relative to a worker. Triangular range around 0.97, added after sensitivity --fixed flagged its -46% impact on 2035 US cost per useful hour.
+    rationale: Right-first-time rate relative to a worker. No source found, so the range is judgement.
 
   # Use and supervision
   scheduled_hours:
@@ -195,7 +195,7 @@ causal:
   availability:
     value: {low: 0.78, mode: 0.88, high: 0.95}
     status: guess
-    rationale: Share of scheduled hours left after charging and planned maintenance, before stops for help. Triangular range around 0.88 spanning battery-charging/maintenance overhead up to well-managed AMR fleet utilization (data/labor_market.csv), added after sensitivity --fixed flagged its +25% impact on 2035 paid hours.
+    rationale: Share of scheduled hours left after charging and planned maintenance, before stops for help. The top matches the best shift utilisation claimed for warehouse robot fleets (85-95%, data/labor_market.csv). The bottom is judgement, for robots that charge more often.
   intervention_minutes:
     value: {p10: 3, p90: 20}
     status: guess
@@ -289,7 +289,7 @@ causal:
   integration_cost_factor:
     value: {china: 0.35, us: 1.0, europe: 0.85}
     status: guess
-    rationale: Regional integration cost relative to the US, reflecting lower engineering labour and local tooling costs in China and slightly lower integrator rates in Europe.
+    rationale: Integration cost relative to the US, for mobile robots and fixed arms alike. Engineering labour and tooling cost less in China, and integrators' rates are slightly lower in Europe. No source gives a figure by region.
   service_life:
     value: {low: 2.5, mode: 5, high: 8}
     status: guess
@@ -342,6 +342,18 @@ causal:
     last_verified: 2026-12-29
     source: https://ourworldindata.org/learning-curve
     rationale: Fall in production cost for each doubling of cumulative output. Spans mature industrial automation (~10-15%) to Li-ion batteries and solar PV (~18-23%). See data/component_bom.csv.
+  cost_trend_share:
+    value: {low: 0.3, mode: 0.5, high: 0.7}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://mpra.ub.uni-muenchen.de/100823/1/MPRA_paper_100823.pdf
+    rationale: Share of past cost falls due to time instead of output. Used only with the time trend on, which is not the default. Lafond, Greenwald and Farmer (2020 working paper, Table 6) find 33%, 60% and 54% in three sets of US wartime data, and at most about 70% in robustness checks. Carrying this over to robots is judgement. See docs/cost-time-trend.md.
+  cost_trend_reference_growth:
+    value: {low: 0.24, mode: 0.31, high: 0.45}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://ourworldindata.org/learning-curve
+    rationale: Log growth a year in cumulative output behind the learning rate, which turns the time share into a yearly fall in cost. Used only with the time trend on. From backtests/history.csv, solar modules grew by 0.31 (1975-2025) and 0.24 (last five years), and batteries by 0.45 (2013-2025).
   cost_floor_share:
     value: {low: 0.1, mode: 0.2, high: 0.4}
     status: guess

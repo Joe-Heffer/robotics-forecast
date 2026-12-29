@@ -104,11 +104,11 @@ Four scenarios drawn from {summary["runs"]:,} runs of the \
 probabilities add up to 100%, give or take rounding.
 
 **These probabilities hold only if the causal model is right.** Most of its \
-inputs are guesses, and it has not been tested on past robot data. The trend \
-line still \
-supplies the [published forecasts](../docs/causal-results.md#decision). It has \
-no bottlenecks or \
-reliability, so it cannot supply scenarios.
+inputs are guesses, and it has not been tested on past robot data. The \
+[published forecasts](../docs/decision-record.md) of humanoid shipments come \
+from the simpler cost and supply model, and those of industrial installations \
+from the trend line. Scenarios use the full causal model, because the rules \
+need reliability, which neither of the others supplies.
 
 ## Probabilities
 

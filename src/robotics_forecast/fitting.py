@@ -106,14 +106,15 @@ def implied_growth(prior: causal.Result, shipped_2025: float) -> np.ndarray:
     """
     p = prior.inputs
     growth = p["other_use_growth"] / p["other_use_growth_decay"]
-    if not prior.loops.cost:
+    if not (prior.loops.cost or prior.loops.time_trend):
         return growth
     built = p["shipments_2026"]
     # simulate() takes 35% of the 2026 figure as output before 2026.
     middle_2025 = np.maximum(built * 0.35 - shipped_2025 / 2, shipped_2025 / 2)
     volume = middle_2025 / (built * 0.85)
-    floor, learning = p["cost_floor_share"], -np.log2(1 - p["learning_rate"])
-    cost_2025 = floor + (1 - floor) * volume**-learning  # 2026 = 1
+    floor = p["cost_floor_share"]
+    learning, trend = causal.cost_curve(p, prior.loops)
+    cost_2025 = floor + (1 - floor) * volume**-learning * np.exp(trend)  # 2026 = 1
     return growth + p["other_use_price_elasticity"] * np.log(cost_2025)
 
 
@@ -220,11 +221,13 @@ def select(result: causal.Result, index: np.ndarray) -> causal.Result:
     return replace(result, **changes)
 
 
-def _identify(register, inputs, index) -> list[Row]:
+def _identify(register, inputs, index, loops) -> list[Row]:
     """How far the match moves each uncertain input, and whether it narrows it."""
     rows = []
     for name, value in inputs.items():
         if name.split(".")[0] not in register["causal"]:
+            continue
+        if name in causal.TIME_TREND_INPUTS and not loops.time_trend:
             continue
         if not isinstance(value, np.ndarray) or np.ptp(value) == 0:
             continue
@@ -264,5 +267,5 @@ def fit(
         rejected=rejected,
         targets=found,
         skipped=skipped,
-        inputs=_identify(register, prior.inputs, index),
+        inputs=_identify(register, prior.inputs, index, prior.loops),
     )

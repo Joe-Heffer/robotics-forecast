@@ -15,6 +15,7 @@ def test_all_empirical_datasets_validate():
         "component_bom.csv",
         "supply_chain_capacity.csv",
         "capability_benchmarks.csv",
+        "interventions.csv",
         "sdl_observations.csv",
         "sdl_economics.csv",
     }

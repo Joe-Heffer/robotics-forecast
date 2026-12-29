@@ -193,22 +193,22 @@ Applying an optimistic hardware shock starting in 2030 (`availability ×1.10`, `
 
 | Metric | V1 base p50 | Best-case shock p50 | Change | KS distance |
 |---|---|---|---|---|
-| `shipments_2030` (thousands) | 243 | 245 | +0.7% | 0.008 |
-| `shipments_2035` (thousands) | 960 | 998 | +3.9% | 0.024 |
-| `paid_hours_2030` (millions) | 127 | 156 | +23.1% | 0.072 |
-| `paid_hours_2035` (millions) | 1,371 | 1,862 | +35.8% | 0.091 |
-| `production_cost_2035` (US$) | 20,110 | 18,278 | -9.1% | 0.098 |
+| `shipments_2030` (thousands) | 242 | 244 | +0.8% | 0.008 |
+| `shipments_2035` (thousands) | 967 | 1,006 | +4.1% | 0.025 |
+| `paid_hours_2030` (millions) | 129 | 161 | +24.6% | 0.072 |
+| `paid_hours_2035` (millions) | 1,468 | 1,990 | +35.6% | 0.091 |
+| `production_cost_2035` (US$) | 20,107 | 18,275 | -9.1% | 0.096 |
 
-Max KS distance is **0.098**, just below the 0.10 threshold. This is a borderline result. The effect on shipments is small, but median paid hours in 2035 rise by 36%, and a slightly larger shock would cross the threshold.
+Max KS distance is **0.096**, just below the 0.10 threshold. This is a borderline result. The effect on shipments is small, but median paid hours in 2035 rise by 36%, and a slightly larger shock would cross the threshold.
 
 ### Coupled V1+V2 recursive feedback (`lab_to_fab_delay_years`: 3–7 years)
 
 | Metric | Feedback OFF p50 | Feedback ON p50 | Change | KS distance |
 |---|---|---|---|---|
-| `shipments_2030` (thousands) | 243 | 243 | +0.0% | 0.000 |
-| `shipments_2035` (thousands) | 960 | 971 | +1.1% | 0.008 |
-| `paid_hours_2030` (millions) | 127 | 127 | +0.0% | 0.001 |
-| `paid_hours_2035` (millions) | 1,371 | 1,491 | +8.7% | 0.027 |
-| `production_cost_2035` (US$) | 20,110 | 19,264 | -4.2% | 0.046 |
+| `shipments_2030` (thousands) | 242 | 242 | +0.0% | 0.000 |
+| `shipments_2035` (thousands) | 967 | 978 | +1.1% | 0.008 |
+| `paid_hours_2030` (millions) | 129 | 129 | +0.1% | 0.001 |
+| `paid_hours_2035` (millions) | 1,468 | 1,593 | +8.5% | 0.026 |
+| `production_cost_2035` (US$) | 20,107 | 19,257 | -4.2% | 0.044 |
 
-Max KS distance is **0.046**, below the 0.10 threshold. The largest gains are in median paid hours (+8.7%) and unit cost (-4.2%) in 2035. The assumed delay of three to seven years means that discoveries made after about 2030 mostly reach robots after 2035, which the model does not cover. The size of the effect rests on elasticities that are all guesses. Keep SDLs as a separate R&D market model unless evidence shows shorter delays.
+Max KS distance is **0.044**, below the 0.10 threshold. The largest gains are in median paid hours (+8.5%) and unit cost (-4.2%) in 2035. The assumed delay of three to seven years means that discoveries made after about 2030 mostly reach robots after 2035, which the model does not cover. The size of the effect rests on elasticities that are all guesses. Keep SDLs as a separate R&D market model unless evidence shows shorter delays.

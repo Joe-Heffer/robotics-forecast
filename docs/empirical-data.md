@@ -42,7 +42,7 @@ Key derived parameters in `assumptions.yaml`:
 - `wage`: China `$6.4/hr`, US `$41.5/hr`, Europe `$35.0/hr` (the US figure was `$48.0`, an average for all workers. It now covers production and material moving, plus turnover overhead). Europe is €33.9 (EU industry, 2024) × 1.041 × 1.13 $/€, less a guessed 12%.
 - `supervisor_wage_factor`: `1.35` (BLS ECEC manufacturing IMR technician `$52.33/hr` ÷ production/material moving `$38.66/hr`).
 - `scheduled_hours`: `{low: 40, mode: 80, high: 140}` hrs/week (1-, 2-, 3-shift utilisation), a `guess`.
-- `integration_cost`: `{p10: $10k, p90: $60k}` per mobile robot (vs. `$110k` fixed-arm cell), a `guess`. The source gives 50–100% of hardware cost and no figure per robot.
+- `integration_cost`: `{p10: $10k, p90: $60k}` per mobile robot (vs. `$110k` fixed-arm cell), a `guess`. The source gives 50–100% of hardware cost and no figure per robot. Both are US figures, multiplied by `integration_cost_factor` (China 0.35, US 1, Europe 0.85), also a `guess` with no source.
 - `payback_limit`: `{low: 15, mode: 24, high: 36}` months (commercial AMR benchmark 18–36 mo; fixed automation 24–60 mo).
 
 ## Component BOM, supply ceilings, and substitution (`data/component_bom.csv`, `data/supply_chain_capacity.csv`)
@@ -51,7 +51,7 @@ Key derived parameters in `assumptions.yaml`:
 
 - **Total humanoid BOM:** Bank of America Institute (Mar 2026) estimates **~$35,000** for a China supply-chain unit; Morgan Stanley (Feb 2025) estimates **~$55,000** for a Tesla Optimus Gen 2-class teardown (actuators ~48–56%, hands ~$9,500/pair, battery ~$450). X.PIN's 2026 Chinese component split attributes ~21% to reducers, ~19% to motors, ~19% to screws, ~14% to sensors, and ~12% to controllers.
 - **The rows do not sum to the total.** Unit costs, counts and shares come from different sources. For harmonic reducers, roller screws and motors, count × unit cost at the low Chinese prices listed gives about 3%, 2% and 10% of a $35,000 unit, against published shares of 14%, 19% and 19%. Use the `total_bom` rows for cost, as the model does.
-- **Learning rate (`learning_rate`):** Triangular `{low: 5%, mode: 15%, high: 25%}` per doubling of cumulative output, spanning mature industrial automation (~10–15%) to Li-ion batteries and solar PV (~18–23%).
+- **Learning rate (`learning_rate`):** Triangular `{low: 5%, mode: 15%, high: 25%}` per doubling of cumulative output, spanning mature industrial automation (~10–15%) to Li-ion batteries and solar PV (~18–23%). Part of this may be due to time and not output. See [cost time trend](cost-time-trend.md).
 
 ### Supply ceilings and shared vs. dedicated capacity
 

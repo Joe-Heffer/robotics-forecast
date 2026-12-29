@@ -16,6 +16,7 @@ from . import (
     forecast_log,
     history,
     priorities,
+    reliability,
     rivals,
     scoring,
 )
@@ -742,3 +743,49 @@ def score(log: forecast_log.Log) -> str:
     if not outside and not points:
         out.append("None resolved.")
     return "\n".join(out)
+
+
+def pool_mtbi(register: dict[str, Any], folder: Path | str, fmt: str) -> str:
+    """Estimate `mtbi_2026` from published interventions, under several priors."""
+    rows = reliability.load(folder)
+    results = reliability.fit_all(register, rows)
+    report = Report("Pooled estimate of MTBI", fmt)
+    report.table(
+        "sites",
+        "Sites with both hours and interventions",
+        rows,
+        {
+            "System": _of("system"),
+            "Site": _of("site"),
+            "Period": _of("period"),
+            "Hours": _of("hours", _figure),
+            "Interventions": _of("interventions", _figure),
+            "Counted by": _of("measured_by"),
+            "Use": _of("use"),
+        },
+    )
+    report.table(
+        "fits",
+        "Ranges (10%, 50%, 90%) before and after",
+        results,
+        {
+            "Case": _of("case"),
+            "Sites": _of("sites"),
+            "MTBI 2026, prior": _of("mtbi_2026_before", _range),
+            "MTBI 2026, fitted": _of("mtbi_2026", _range),
+            "Yearly growth, prior": _of("growth_before", _range),
+            "Yearly growth, fitted": _of("growth", _range),
+        },
+    )
+    ratio = reliability.movement(results)
+    verdict = (
+        "The data settle the level well enough to replace the current range."
+        if reliability.settled(results)
+        else "The data do not settle the level, so the current range stays."
+    )
+    report.note(
+        f"The median for 2026 moves by a factor of {ratio:.1f} between the cases that "
+        f"the rule compares. The rule allows {reliability.SETTLED:g}. {verdict}"
+    )
+    report.data["settled"] = reliability.settled(results)
+    return report.text()
