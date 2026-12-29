@@ -20,10 +20,24 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      - run: uv run robotics-forecast validate
       - run: uv run robotics-forecast simulate
       - run: uv run robotics-forecast backtest
       - run: uv run robotics-forecast score
       - run: uv run robotics-forecast build-site
+      - name: Report assumption impact
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_commit=$(git merge-base "$BASE" HEAD)
+          if git cat-file -e "$base_commit:assumptions.yaml" 2>/dev/null; then
+            tmp_base=$(mktemp --suffix=.yaml)
+            trap 'rm -f "$tmp_base"' EXIT
+            git show "$base_commit:assumptions.yaml" > "$tmp_base"
+            uv run robotics-forecast diff "$tmp_base" assumptions.yaml --format markdown >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Check that the prediction log is append-only
         if: github.event_name == 'pull_request'
         shell: bash
