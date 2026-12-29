@@ -21,6 +21,10 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
       - run: uv run robotics-forecast simulate
+      - run: uv run robotics-forecast simulate --model causal
+      - run: uv run robotics-forecast compare
+      - run: uv run robotics-forecast sensitivity
+      - run: uv run robotics-forecast fit
       - run: uv run robotics-forecast backtest
       - run: uv run robotics-forecast score
       - run: uv run robotics-forecast build-site

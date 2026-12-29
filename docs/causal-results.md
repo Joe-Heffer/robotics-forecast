@@ -1,0 +1,71 @@
+# Causal model: first results
+
+These results come from the first version of the [causal model](causal-model.md#implementation), run on 29 December 2026 with seed 42. Most inputs are guesses, so read them as consequences of the assumptions. They have not been tested against outcomes.
+
+## Decision
+
+**The trend line keeps supplying the published forecasts, for both required outputs and every horizon.**
+
+* The causal model has not been scored on past data. Only two years of humanoid shipments are in `data/`.
+* It copies industrial installations from the trend line, so it ties there.
+* The project’s rule is to use the trend line unless the causal model beats it in backtests. The full decision rule belongs to issue 17 and is not yet written.
+
+## Forecast
+
+| Result (10%, 50%, 90%) | 2030 | 2035 |
+|---|---|---|
+| Humanoid shipments, all uses, thousands | 124, 231, 383 | 327, 850, 2,387 |
+| Trend line, same series | 104, 294, 809 | 126, 960, 7,338 |
+
+The causal range is narrower than the trend line’s because supply limits cap the fast runs. That is a disagreement between models and no sign that the causal model is more accurate.
+
+* **Total shipments are mostly outside V1.** Humanoids for V1 uses in the three regions are about 8% of the total in the median run in 2030, and 11% in 2035.
+* **Economic parity comes first in the US and Europe.** By 2030, a humanoid handling totes pays back within 24 months in 81% of runs in the US and 86% in Europe, but 5% in China. By 2035 the figure for China is 39%.
+* **Kitting and assembly come last.** In the US in 2030, 58% of runs reach 24 months for that work, against 76% to 81% for the other three groups.
+* **Supply limits bind in most runs from 2028.** Assembly is the most common limit in the late 2020s. Hands and reducers matter most after that. Capacity figures for hands and roller screws are guesses.
+
+## What each part adds
+
+A part counts as material if removing or adding it moves humanoid shipments or paid hours, in 2030 or 2035, by a Kolmogorov–Smirnov distance of 0.1 or more. The scale runs from 0 (same distribution) to 1 (no overlap). The threshold was chosen during development, after seeing early medians for the capital loop and before measuring any distance.
+
+| Change | Shipments | Paid hours | Material? |
+|---|---|---|---|
+| No supply limits | 0.33 | 0.20 | Yes |
+| No cost loop | 0.17 | 0.08 | Yes |
+| Supply only (capability held at 2026) | 0.09 | 0.69 | Yes, for paid hours |
+| Capital loop in place of the random slump | 0.08 | 0.03 | No |
+| No data loop | 0.02 | 0.06 | No |
+| No slump | 0.05 | 0.02 | No |
+| Any single policy regime | up to 0.03 | up to 0.08 | No |
+
+* **Capital:** the random slump stays the default, because the loop does not pass the test.
+* **Data loop:** it does not pass either. It stays on because the comparison between rival models needs it. Its strength is a guess whose range includes zero.
+* **Policy:** regimes change where robots go more than how many are made. Barring robots made in China cuts US deliveries to 2035 by 16% and European ones by 40%, and raises China’s share from 57% to 66%. Late certification delays the median year in which China passes 10,000 a year from 2029 to 2030.
+
+## Which inputs matter most
+
+Rank correlation with the result, from `robotics-forecast sensitivity`:
+
+| Result | Inputs that matter most |
+|---|---|
+| Humanoid shipments, 2035 | Growth in other uses (0.55), growth limit for components (0.40) |
+| Paid autonomous hours, 2035 | Adoption without imitation (0.37), work available (0.29), growth in other uses (−0.26), yearly `MTBI` growth (0.25) |
+| US cost per useful hour, 2035 | Yearly `MTBI` growth (−0.33), scheduled hours (−0.32), 2026 production cost (0.32) |
+| `MTBI`, 2035 | Yearly growth (0.59), ceiling (0.58) |
+
+Growth in other uses lowers V1 hours because those humanoids compete for the same parts. Better evidence would help most on other uses, component expansion, and `MTBI` over time. The rankings depend on the ranges given to each guess, and inputs with a single fixed value cannot appear. Those include the size of each task group, wages and tariffs.
+
+## Check against 2026
+
+`robotics-forecast fit` gives less weight to runs in which payback alone would have called for more humanoids in 2026 than were delivered for paid V1 work. It uses shipment data to September 2026.
+
+The check removes almost nothing: 49,744 effective runs of 50,000 remain, and all 36 uncertain inputs are left as judgement. In most runs the economics call for almost no humanoids in 2026. The model therefore treats that year’s deliveries as pilots bought for other reasons.
+
+## Known faults
+
+* 2026 has to be imposed, because payback does not explain it.
+* Reliability has no published evidence, and it drives both cost and capability.
+* Wages in China are an average for production staff. Large factories on the coast pay more, so parity there may come sooner.
+* The model leaves out Japan and South Korea as makers, and tariffs on components.
+* The US tariff on robots made in China comes from one unofficial source.
+* Task sizes are rough guesses, to be replaced by the data work in issue 8.
