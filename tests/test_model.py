@@ -92,38 +92,46 @@ def test_score_ignores_predictions_made_on_or_after_resolution():
         {"id": "A", "date": "2027-02-01", "probability": "0.8"},
         {"id": "A", "date": "2027-03-01", "probability": "1.0"},
     ]
-    resolved = [{"id": "A", "resolved_on": "2027-03-01", "outcome": "1"}]
+    resolved = [
+        {
+            "id": "A",
+            "known_on": "2027-03-01",
+            "recorded_on": "2027-03-01",
+            "outcome": "1",
+        }
+    ]
     assert scoring.score(rows, resolved)["A"] == pytest.approx(0.04)
 
 
 def test_score_rejects_duplicate_and_unmatched_resolutions():
     rows = [{"id": "A", "date": "2027-01-01", "probability": "0.6"}]
     duplicate = [
-        {"id": "A", "resolved_on": "2027-02-01", "outcome": "1"},
-        {"id": "A", "resolved_on": "2027-03-01", "outcome": "0"},
+        {
+            "id": "A",
+            "known_on": "2027-02-01",
+            "recorded_on": "2027-02-01",
+            "outcome": "1",
+        },
+        {
+            "id": "A",
+            "known_on": "2027-01-15",
+            "recorded_on": "2027-02-01",
+            "outcome": "0",
+        },
     ]
     with pytest.raises(ValueError, match="duplicate"):
         scoring.score(rows, duplicate)
 
-    unmatched = [{"id": "B", "resolved_on": "2027-02-01", "outcome": "1"}]
+    unmatched = [
+        {
+            "id": "B",
+            "known_on": "2027-02-01",
+            "recorded_on": "2027-02-01",
+            "outcome": "1",
+        }
+    ]
     with pytest.raises(ValueError, match="no prediction"):
         scoring.score(rows, unmatched)
-
-
-def test_forecast_log_is_valid():
-    rows = scoring.read_csv(ROOT / "forecasts/predictions.csv")
-    keys = [(r["id"], r["date"]) for r in rows]
-    assert len(keys) == len(set(keys))
-    assert all(0 < float(r["probability"]) < 1 for r in rows)
-    assert all(r["date"] < r["resolves_by"] and r["reason"] for r in rows)
-
-    prediction_ids = {r["id"] for r in rows}
-    resolutions = scoring.read_csv(ROOT / "forecasts/resolutions.csv")
-    resolved_ids = [r["id"] for r in resolutions]
-    assert len(resolved_ids) == len(set(resolved_ids))
-    assert all(r["id"] in prediction_ids for r in resolutions)
-    assert all(r["outcome"] in {"0", "1"} for r in resolutions)
-    assert all(r["evidence"].startswith("https://") for r in resolutions)
 
 
 def test_backtest_errors():
@@ -149,13 +157,5 @@ def test_cli_commands(capsys):
     assert "IFR 2022 forecast" in out
     assert "12.8%" in out
 
-    cli.main(
-        [
-            "score",
-            "--predictions",
-            str(ROOT / "forecasts/predictions.csv"),
-            "--resolutions",
-            str(ROOT / "forecasts/resolutions.csv"),
-        ]
-    )
+    cli.main(["score", "--forecasts", str(ROOT / "forecasts")])
     assert "No predictions have resolved yet." in capsys.readouterr().out

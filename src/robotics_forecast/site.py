@@ -10,7 +10,7 @@ from typing import Any
 
 import numpy as np
 
-from . import analysis, assumptions, baseline, causal, scoring
+from . import analysis, assumptions, baseline, causal, scoring, translate
 
 REPO = "https://github.com/Joe-Heffer/robotics-forecast"
 SITE_URL = "https://joe-heffer.github.io/robotics-forecast/"
@@ -1180,22 +1180,13 @@ def _calibration_chart(
     resolutions: list[dict[str, str]],
 ) -> str:
     """Render SVG calibration chart only once >= 20 questions have resolved."""
-    if len(resolutions) < 20:
+    pairs = [
+        (s.probability, s.outcome)
+        for s in scoring.collect(predictions, resolutions)
+        if s.model is None
+    ]
+    if len(pairs) < scoring.MIN_CALIBRATION:
         return ""
-    pairs = []
-    for res in resolutions:
-        day = res["resolved_on"]
-        candidates = [
-            p for p in predictions if p["id"] == res["id"] and p["date"] < day
-        ]
-        if not candidates:
-            continue
-        latest = max(candidates, key=lambda p: p["date"])
-        pairs.append((float(latest["probability"]), int(res["outcome"])))
-    bins = [[] for _ in range(5)]
-    for prob, out in pairs:
-        idx = min(4, int(prob * 5))
-        bins[idx].append((prob, out))
 
     sw, sh, left, right, top, bottom = 460, 260, 52, 20, 18, 34
     pw, ph = sw - left - right, sh - top - bottom
@@ -1217,13 +1208,7 @@ def _calibration_chart(
         f'<line class="line s5" x1="{px(0):.1f}" y1="{py(0):.1f}" '
         f'x2="{px(1):.1f}" y2="{py(1):.1f}"/>'
     )
-    pts = []
-    for group in bins:
-        if not group:
-            continue
-        avg_p = sum(p for p, _ in group) / len(group)
-        avg_o = sum(o for _, o in group) / len(group)
-        pts.append((avg_p, avg_o, len(group)))
+    pts = scoring.calibration(pairs)
     if len(pts) > 1:
         path = " ".join(f"{px(a):.1f},{py(b):.1f}" for a, b, _ in pts)
         marks.append(f'<polyline class="line s1" points="{path}"/>')
@@ -1246,24 +1231,29 @@ def _calibration_chart(
     )
 
 
+# Questions about the finances of self-driving laboratory companies.
+LAB_CAPITAL = {"F24", "F28"}
+
+
 def _predictions_block(
     predictions: list[dict[str, str]],
     resolutions: list[dict[str, str]],
     scores: dict[str, float],
+    topics: dict[str, str],
 ) -> str:
     history: dict[str, list[dict[str, str]]] = {}
     for row in sorted(predictions, key=lambda r: r["date"]):
         history.setdefault(row["id"], []).append(row)
-    outcomes = {r["id"]: r for r in resolutions}
+    outcomes = scoring.latest_resolutions(resolutions)
 
     rows = []
     row_attrs = []
-    for key in sorted(history):
+    for key in sorted(k for k in history if scoring.split_id(k)[1] is None):
         entries = history[key]
         row = entries[-1]
         prob = float(row["probability"])
         percent = f"{prob:.0%}"
-        is_sdl = key.startswith("F") and key[1:].isdigit() and int(key[1:]) >= 21
+        is_sdl = topics[key].startswith("lab_") or key in LAB_CAPITAL
         domain = "sdl" if is_sdl else "robotics"
         meter_cls = "meter sdl" if is_sdl else "meter"
 
@@ -1271,6 +1261,13 @@ def _predictions_block(
         reason = (row.get("reason") or "").strip()
         if reason:
             q_html += f'<span class="muted-note">{_text(reason)}</span>'
+        models = ", ".join(
+            f"{name.lower()} {float(history[f'{key}-{m}'][-1]['probability']):.0%}"
+            for m, name in translate.MODELS.items()
+            if f"{key}-{m}" in history
+        )
+        if models:
+            q_html += f'<span class="muted-note">Models alone: {models}</span>'
         if len(entries) > 1:
             hist_items = "".join(
                 f"<li>{escape(e['date'])}: {float(e['probability']):.0%}"
@@ -1288,9 +1285,8 @@ def _predictions_block(
         if key in outcomes:
             done = outcomes[key]
             status_attr = "resolved"
-            is_yes = done["outcome"] == "1"
-            word = "Yes" if is_yes else "No"
-            o_cls = "outcome-yes" if is_yes else "outcome-no"
+            word = {"1": "Yes", "0": "No", "void": "Void"}[done["outcome"]]
+            o_cls = "outcome-yes" if word == "Yes" else "outcome-no"
             brier = scores.get(key)
             brier_html = (
                 f'<span class="brier-inline">Brier {brier:.3f}</span>'
@@ -1582,6 +1578,9 @@ def render(
 
     predictions = scoring.read_csv(root / "forecasts/predictions.csv")
     resolutions = scoring.read_csv(root / "forecasts/resolutions.csv")
+    topics = {
+        r["id"]: r["topic"] for r in scoring.read_csv(root / "forecasts/topics.csv")
+    }
     observations = scoring.read_csv(root / "data/observations.csv")
     backtest = scoring.read_csv(root / "backtests/ifr_2022_forecast.csv")
     scores = scoring.score(predictions, resolutions)
@@ -1597,9 +1596,10 @@ def render(
 
     past_industrial = observed("industrial_installations")
     past_humanoid = observed("humanoid_shipments")
-    questions = len({p["id"] for p in predictions})
+    questions = len(topics)
     resolved_count = len(scores)
-    open_count = max(0, questions - resolved_count)
+    # Void questions are neither open nor scored.
+    open_count = questions - len(scoring.latest_resolutions(resolutions))
     updated = max(p["date"] for p in predictions)
 
     if scores:
@@ -1787,13 +1787,14 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
     <section id="predictions">
       <p class="section-kicker">05 · Track record</p>
       <h2>Publicly falsifiable predictions</h2>
-      <p>{record_text} Questions <code>F01–F20</code> cover robotics and were set on
-      29 December 2026 using judgement and the baseline. <code>F21–F29</code> cover
-      self-driving laboratories and were set by judgement alone. The <a
+      <p>{record_text} Claude, an AI model, set the first forecasts on 29 December
+      2026 by judgement, with the simulations as a guide for some. Where a model can
+      answer a question, its own figure is logged and scored separately. The trend line
+      rests on guessed growth rates. The <a
       href="{REPO}/blob/main/forecasts/predictions.csv" target="_blank" rel="noopener
       noreferrer">prediction log</a> is strictly append-only.</p>
       {_calibration_chart(predictions, resolutions)}
-      {_predictions_block(predictions, resolutions, scores)}
+      {_predictions_block(predictions, resolutions, scores, topics)}
     </section>
 
     <section id="backtest">
