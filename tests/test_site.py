@@ -3,7 +3,14 @@ import re
 import shutil
 from pathlib import Path
 
-from robotics_forecast import assumptions, baseline, scoring, site
+from robotics_forecast import (
+    assumptions,
+    baseline,
+    explorer,
+    scenarios,
+    scoring,
+    site,
+)
 
 ROOT = Path(__file__).parent.parent
 
@@ -67,6 +74,7 @@ def test_site_includes_causal_sections_and_datasets(tmp_path):
         "FAA",
         "CARB",
         "Empirical learning rates",
+        "<code>tri: 0.05 / 0.15 / 0.25</code>",
         "What the tests cover",
     ):
         assert expected in page
@@ -142,6 +150,23 @@ def test_site_renders_revision_history_and_resolved_brier(tmp_path):
     assert "https://example.com/report" in page
     # Calibration curve must stay hidden when fewer than 20 questions have resolved
     assert "Calibration curve" not in page
+
+
+def test_site_includes_scenarios_and_the_explorer(tmp_path):
+    page = _build_fast(tmp_path)
+    for s in scenarios.SCENARIOS:
+        assert s.name in page
+    for post in scenarios.SIGNPOSTS:
+        assert f"{post.id} · " in page
+    for control in explorer.CONTROLS:
+        assert f'<label for="x-{control.name}">' in page
+        assert f'<select id="x-{control.name}"' in page
+    for module in explorer.MODULES:
+        source = ROOT / f"src/robotics_forecast/{module}.py"
+        assert (tmp_path / f"py/{module}.py").read_bytes() == source.read_bytes()
+    inputs = (ROOT / "assumptions.yaml").read_bytes()
+    assert (tmp_path / "py/assumptions.yaml").read_bytes() == inputs
+    assert (tmp_path / "explorer-worker.js").exists()
 
 
 def test_calibration_curve_appears_after_twenty_results():

@@ -87,6 +87,6 @@ The table shows the share of variance that would go if each input were known, av
 
 For shipments alone, use `sensitivity --by shipments`. Reliability hardly matters there, because most humanoids go to other uses.
 
-**Fixed inputs** have no range, so they cannot appear above. `other_use_growth_decay` now has a symmetric triangular range (`low: 0.80, mode: 0.88, high: 0.96`). Moving each remaining fixed input from 10% below to 10% above shows `good_output_share` now leads: it changes the 2035 US cost median by −46% and paid hours by +13%.
+**Fixed inputs** have no range, so they cannot appear above. `other_use_growth_decay` was one until it was given a range (0.80 to 0.96, most likely 0.88), because moving it from 10% below to 10% above changed the 2035 shipment median by 87%. Of those still fixed, `good_output_share` matters most. The same test on it lowers the 2035 US cost median by 46% and raises paid hours by 13%.
 
 Rankings depend on the range given to each guess. The `feasibility` ratings in the report are rough judgements.
