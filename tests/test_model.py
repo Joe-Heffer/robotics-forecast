@@ -122,6 +122,19 @@ def test_score_rejects_duplicate_and_unmatched_resolutions():
     with pytest.raises(ValueError, match="duplicate"):
         scoring.score(rows, duplicate)
 
+    non_adjacent = [
+        duplicate[0],
+        {
+            "id": "A",
+            "known_on": "2027-02-01",
+            "recorded_on": "2027-03-01",
+            "outcome": "1",
+        },
+        duplicate[1],
+    ]
+    with pytest.raises(ValueError, match="duplicate"):
+        scoring.score(rows, non_adjacent)
+
     unmatched = [
         {
             "id": "B",

@@ -24,12 +24,15 @@ def brier(probability: float, outcome: int) -> float:
 def latest_resolutions(resolutions: list[dict]) -> dict[str, dict]:
     """The current result of each question. A later row corrects an earlier one."""
     latest: dict[str, dict] = {}
+    seen: set[tuple[str, str]] = set()
     for row in resolutions:
         if row["outcome"] not in OUTCOMES:
             raise ValueError(f"outcome of {row['id']} must be 1, 0 or void")
-        earlier = latest.get(row["id"])
-        if earlier and earlier["recorded_on"] == row["recorded_on"]:
+        key = (row["id"], row["recorded_on"])
+        if key in seen:
             raise ValueError(f"duplicate resolution for {row['id']}")
+        seen.add(key)
+        earlier = latest.get(row["id"])
         if earlier is None or earlier["recorded_on"] < row["recorded_on"]:
             latest[row["id"]] = row
     return latest

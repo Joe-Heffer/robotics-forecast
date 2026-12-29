@@ -23,8 +23,11 @@ uv run robotics-forecast tournament # apply the decision rule and compare runs t
 uv run robotics-forecast score      # Brier scores for resolved predictions
 uv run robotics-forecast check-log  # check the forecast log
 uv run robotics-forecast due        # questions to resolve or reconsider
+uv run robotics-forecast build-site # build the static website into _site/
 uv run pytest
 ```
+
+The live website is published from `main` at [joe-heffer.github.io/robotics-forecast](https://joe-heffer.github.io/robotics-forecast/).
 
 ## Layout
 

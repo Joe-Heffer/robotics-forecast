@@ -1,13 +1,130 @@
+import json
+import re
+import shutil
 from pathlib import Path
 
-from robotics_forecast import scoring, site
+from robotics_forecast import assumptions, baseline, scoring, site
 
 ROOT = Path(__file__).parent.parent
 
 
+def _build_fast(out: Path, root: Path = ROOT) -> str:
+    return site.build(root, out, causal_samples=500, compare_samples=200).read_text(
+        encoding="utf-8"
+    )
+
+
 def test_site_builds_with_every_prediction(tmp_path):
-    page = site.build(ROOT, tmp_path).read_text(encoding="utf-8")
+    page = _build_fast(tmp_path)
     assert '<html lang="en-GB">' in page
+    assert page.count("<h1") == 1
+    assert '<a class="skip" href="#main">Skip to content</a>' in page
+    assert "Early work." in page
     for row in scoring.read_csv(ROOT / "forecasts/predictions.csv"):
         assert f'<th scope="row">{row["id"]}</th>' in page
-    assert "Early work." in page
+
+
+def test_site_fixes_backtest_units_and_industrial_axis(tmp_path):
+    page = _build_fast(tmp_path)
+    assert "570,000" in page
+    assert "553,052" in page
+    assert "517,385" in page
+    assert "570 million" not in page
+
+    import numpy as np
+
+    reg = assumptions.load(ROOT / "assumptions.yaml")
+    ind_2035_p90 = float(np.percentile(baseline.run(reg)["industrial"][2035], 90))
+    top_tick, _ = site._clean_linear_max(ind_2035_p90)
+    assert top_tick >= ind_2035_p90
+    assert "2035" in page
+    assert "1.5M" in page or "1.5 million" in page
+    assert "axis extends to 1.5 million" in page
+
+
+def test_site_includes_causal_sections_and_datasets(tmp_path):
+    page = _build_fast(tmp_path)
+    for expected in (
+        "Causal V1 median",
+        "Paid autonomous robot-hours",
+        "US cost per useful hour vs. wage",
+        "What limits humanoid output over time?",
+        "When do tasks reach 24-month payback?",
+        "Which uncertain inputs move the forecast most?",
+        "Switching loops and trade regimes one at a time",
+        "No supply limits",
+        "Decoupling",
+    ):
+        assert expected in page
+    assert "__BG(" not in page
+    assert 'class="heat"' in page
+
+    for filename in (
+        "observations.csv",
+        "labor_market.csv",
+        "deployments.csv",
+        "component_bom.csv",
+        "supply_chain_capacity.csv",
+        "capability_benchmarks.csv",
+    ):
+        assert f"data/{filename}" in page
+
+    # Ensure embedded JSON parses cleanly
+    match = re.search(
+        r'<script id="site-data" type="application/json">(.*?)</script>',
+        page,
+        re.DOTALL,
+    )
+    assert match is not None
+    payload = json.loads(match.group(1).replace("<\\/", "</"))
+    assert "sensitivity" in payload and "cases" in payload
+    assert set(payload["sensitivity"]) == {
+        "shipments_2035",
+        "paid_hours_2035",
+        "us_cost_2035",
+        "mtbi_2035",
+    }
+    assert len(payload["cases"]) >= 10
+
+
+def test_site_linkifies_multi_url_sources_without_spaces(tmp_path):
+    page = _build_fast(tmp_path)
+    hrefs = re.findall(r'href="([^"]+)"', page)
+    assert hrefs
+    for href in hrefs:
+        assert " " not in href, f"broken href with whitespace: {href!r}"
+    # Verify individual URLs from multi-source entries are present
+    assert "https://www.bls.gov/news.release/ecec.t04.htm" in hrefs
+    assert (
+        "https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260331-2"
+        in hrefs
+    )
+
+
+def test_site_renders_revision_history_and_resolved_brier(tmp_path):
+    proj = tmp_path / "proj"
+    proj.mkdir()
+    shutil.copy(ROOT / "assumptions.yaml", proj / "assumptions.yaml")
+    for d in ("data", "backtests", "forecasts"):
+        shutil.copytree(ROOT / d, proj / d)
+
+    with (proj / "forecasts/predictions.csv").open("a", encoding="utf-8") as f:
+        f.write(
+            "F01,2026-12-30,0.92,2027-12-31,"
+            '"Counterpoint reports more than 50,000 humanoids shipped in 2026",'
+            "Updated estimate\n"
+        )
+    with (proj / "forecasts/resolutions.csv").open("a", encoding="utf-8") as f:
+        f.write(
+            "F01,2027-02-01,2027-02-02,1,https://example.com/report,Published figure\n"
+            "F02,2027-02-01,2027-02-02,void,https://example.com/void,Source stopped\n"
+        )
+
+    page = _build_fast(tmp_path / "out", root=proj)
+    assert "1 earlier estimate(s)" in page
+    assert "Brier 0.006" in page
+    assert "Mean Brier score <strong>0.006</strong>" in page
+    assert "https://example.com/report" in page
+    assert ">Void</a>" in page
+    # Calibration curve must stay hidden when fewer than 20 questions have resolved
+    assert "Calibration curve" not in page
