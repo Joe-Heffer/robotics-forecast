@@ -1,0 +1,643 @@
+"""Causal model of robots in factories and warehouses, 2026 to 2035.
+
+Arrays have the axes (run, region, robot type, task) unless stated otherwise.
+Robots are in thousands, hours are weekly and money is in 2026 US dollars.
+docs/causal-model.md explains the equations.
+"""
+
+import copy
+import math
+from dataclasses import dataclass, replace
+from typing import Any
+from zlib import crc32
+
+import numpy as np
+
+from . import baseline
+from .assumptions import values
+
+YEARS = tuple(range(2026, 2036))
+REGIONS = ("china", "us", "europe")
+TYPES = ("humanoid", "mobile_manipulator", "fixed_arm")
+MOBILE = TYPES[:2]
+TASKS = ("tote_handling", "palletising", "machine_tending", "kitting_assembly")
+COMPONENTS = ("reducers", "roller_screws", "hands")
+LIMITS = ("demand", "assembly", *COMPONENTS)
+WEEKS = 52
+H95_FACTOR = -math.log(0.95)
+OTHER_USE_HOURS = 1000  # hours a year per robot; other_use_data_weight scales it
+
+
+@dataclass(frozen=True)
+class Loops:
+    """Feedback loops and links that can be switched off."""
+
+    data: bool = True
+    cost: bool = True
+    # "random" is the baseline's single random slump. "loop" makes funding
+    # respond to shipments. "off" holds funding constant.
+    capital: str = "random"
+    ai_progress: bool = True
+    supply_limits: bool = True
+
+    def __post_init__(self) -> None:
+        if self.capital not in {"loop", "random", "off"}:
+            raise ValueError("capital must be loop, random or off")
+
+
+SUPPLY_ONLY = Loops(data=False, ai_progress=False, capital="off")
+
+
+def _is_distribution(spec: dict) -> bool:
+    return set(spec) in ({"p10", "p90"}, {"low", "mode", "high"})
+
+
+def _draw(name: str, spec: Any, seed: int, n: int, out: dict[str, Any]) -> None:
+    """Draw one input. Each has its own stream, so changing one leaves the rest."""
+    if not isinstance(spec, dict):
+        out[name] = float(spec)
+    elif not _is_distribution(spec):
+        for key, value in spec.items():
+            _draw(f"{name}.{key}", value, seed, n, out)
+    else:
+        rng = np.random.default_rng([seed, crc32(name.encode())])
+        if "p10" in spec:
+            if not 0 < spec["p10"] <= spec["p90"]:
+                raise ValueError(f"{name}: need 0 < p10 <= p90")
+            low, high = math.log(spec["p10"]), math.log(spec["p90"])
+            sd = (high - low) / (2 * 1.2815515655446004)
+            out[name] = np.exp(rng.normal((low + high) / 2, sd, n))
+        else:
+            out[name] = rng.triangular(spec["low"], spec["mode"], spec["high"], n)
+
+
+def draw(
+    register: dict[str, Any], n: int, overrides: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Draw every input. Keys are dotted names such as ``wage.us``."""
+    specs = values(register, "causal")
+    unknown = set(overrides or {}) - set(specs)
+    if unknown:
+        raise ValueError(f"unknown causal inputs: {sorted(unknown)}")
+    specs.update(overrides or {})
+    out: dict[str, Any] = {}
+    for name, spec in specs.items():
+        _draw(name, spec, register["seed"], n, out)
+
+    def stream(name):
+        return np.random.default_rng([register["seed"], crc32(name.encode())])
+
+    # Shared with the baseline, so that both models start from the same 2026.
+    human = values(register, "humanoid")
+    q4, slump = human["shipped_q4_2026"], human["slump"]
+    out["shipments_2026"] = human["shipped_jan_sep_2026"] + stream("q4").triangular(
+        q4["low"], q4["mode"], q4["high"], n
+    )
+    rng = stream("slump")
+    year = rng.integers(slump["first_year"], slump["last_year"] + 1, n)
+    out["slump_year"] = np.where(rng.random(n) < slump["probability"], year, 0)
+    out["slump_size"] = float(slump["log_drop"])
+    rng = stream("section_232")
+    first, last = (int(out[f"section_232.{k}_year"]) for k in ("first", "last"))
+    year = rng.integers(first, last + 1, n)
+    applies = rng.random(n) < out["section_232.probability"]
+    out["section_232_year"] = np.where(applies, year, 9999)
+    out["noise"] = stream("noise").normal(0, 1, (n, len(YEARS)))
+    return out
+
+
+def resample(inputs: dict[str, Any], index: np.ndarray) -> dict[str, Any]:
+    return {k: v[index] if isinstance(v, np.ndarray) else v for k, v in inputs.items()}
+
+
+def _axis(inputs: dict[str, Any], name: str, keys: tuple[str, ...], axis: int):
+    """Stack the entries of a mapped input along one of the four axes."""
+    parts = [np.reshape(inputs[f"{name}.{k}"], (-1, 1, 1, 1)) for k in keys]
+    return np.concatenate(np.broadcast_arrays(*parts), axis=axis)
+
+
+def _wide(x: Any) -> np.ndarray:
+    return np.reshape(x, (-1, 1, 1, 1))
+
+
+def _normal_cdf(x: np.ndarray) -> np.ndarray:
+    """Logistic approximation, within 0.01 of the normal distribution."""
+    return 1 / (1 + np.exp(-np.clip(1.702 * x, -500, 500)))
+
+
+def supervision_minutes(mtbi, minutes, half_mtbi):
+    """Human minutes per operating hour: putting faults right, plus watching."""
+    helping = np.minimum(60, minutes / mtbi)
+    watching = 60 / (1 + mtbi / half_mtbi)
+    return np.minimum(60, helping + watching)
+
+
+def unit_economics(
+    *, wage, price, integration, hours, availability, mtbi, minutes, response,
+    half_mtbi, speed, good, life, rate, maintenance, energy, supervisor_factor,
+):  # fmt: skip
+    """Cost per human-equivalent useful hour, and payback in months."""
+    uptime = availability * mtbi / (mtbi + (minutes + response) / 60)
+    operating = hours * uptime
+    useful = operating * speed * good
+    supervision = supervision_minutes(mtbi, minutes, half_mtbi)
+    weekly_supervision = supervision / 60 * operating * wage * supervisor_factor
+    # Labour to redo failed attempts. Their lost output is in `good`.
+    rework = operating * speed * (1 - good) * wage
+    running = (
+        weekly_supervision + rework + price * maintenance / WEEKS + energy * operating
+    )
+    annuity = rate / (1 - (1 + rate) ** -life)
+    cost = ((price + integration) * annuity / WEEKS + running) / useful
+    saving = (useful * wage - running) * WEEKS / 12
+    payback = np.where(
+        saving > 0, (price + integration) / np.where(saving > 0, saving, 1), np.inf
+    )
+    return {
+        "cost": cost,
+        "payback": payback,
+        "useful": useful,
+        "operating": operating,
+        "supervision": supervision,
+    }
+
+
+def target_shares(payback, cost, feasible, limit, spread, strength):
+    """Share of each task's work each type would hold once adoption is complete.
+
+    Shares sum to no more than one, because types compete for the same work.
+    """
+    with np.errstate(divide="ignore"):
+        willing = _normal_cdf((np.log(limit) - np.log(payback)) / spread)
+    reachable = np.minimum(1, feasible) * np.where(np.isfinite(payback), willing, 0)
+    # Relative to the cheapest option, which avoids underflow.
+    appeal = reachable * (cost / cost.min(axis=2, keepdims=True)) ** -strength
+    total = appeal.sum(axis=2, keepdims=True)
+    weight = np.divide(appeal, total, out=np.zeros_like(appeal), where=total > 0)
+    return weight * reachable.max(axis=2, keepdims=True)
+
+
+def assemble(orders, sourcing, capacity):
+    """Fill orders (run, buyer) from factories (run, maker), and report the load.
+
+    Orders a full factory cannot meet pass once to factories with room.
+    """
+    wanted = orders[:, :, None] * sourcing
+    load = wanted.sum(axis=1)
+
+    def fill(room, asked):
+        ratio = np.ones_like(asked)
+        return np.minimum(1, np.divide(room, asked, out=ratio, where=asked > 0))
+
+    made = wanted * fill(capacity, load)[:, None, :]
+    room = np.maximum(0, capacity - made.sum(axis=1))
+    unmet = orders - made.sum(axis=2)
+    route = sourcing * room[:, None, :]
+    total = route.sum(axis=2, keepdims=True)
+    route = np.divide(route, total, out=np.zeros_like(route), where=total > 0)
+    second = np.maximum(0, unmet)[:, :, None] * route
+    made += second * fill(room, second.sum(axis=1))[:, None, :]
+    return made, load
+
+
+def _expand(capacity, load, before, limit, funding, headroom, trend_cap, lead):
+    """Capacity after one more year of building.
+
+    Makers project recent growth in orders over the lead time, up to a cap, and
+    build towards that. Orders in the current year alone would leave every
+    growing market short of parts.
+    """
+    ratio = np.divide(load, before, out=np.ones_like(load), where=before > 0)
+    expected = load * np.clip(ratio, 1, trend_cap) ** lead
+    wanted = headroom * expected / capacity - 1
+    return capacity * (1 + np.clip(wanted, 0, limit * funding))
+
+
+@dataclass
+class Result:
+    """Simulated outputs. The second axis of every array is the year."""
+
+    loops: Loops
+    inputs: dict[str, Any]
+    humanoid_shipments: np.ndarray  # worldwide, all uses, thousands
+    industrial_installations: np.ndarray  # copied from the baseline, thousands
+    v1_units: np.ndarray  # run, year, region, type; thousands
+    v1_demand: np.ndarray  # as v1_units
+    task_share: np.ndarray  # run, year, region, type, task; share of work done
+    paid_hours: np.ndarray  # run, year, region, type; million hours a year
+    mtbi: np.ndarray  # run, year, type, task
+    supervision: np.ndarray  # as mtbi
+    cost: np.ndarray  # run, year, region, type, task
+    payback: np.ndarray  # as cost
+    production_cost: np.ndarray  # run, year, mobile type
+    component_ceiling: np.ndarray  # run, year, component; humanoid sets, thousands
+    funding: np.ndarray  # run, year
+    binding: np.ndarray  # run, year, region; index into LIMITS, for humanoids
+    binding_world: np.ndarray  # run, year
+    economic_demand_2026: np.ndarray  # humanoids that would pay back; see fitting
+
+
+def simulate(
+    register: dict[str, Any],
+    loops: Loops | None = None,
+    n: int | None = None,
+    overrides: dict[str, Any] | None = None,
+    inputs: dict[str, Any] | None = None,
+) -> Result:
+    """Run the model. Pass `inputs` to reuse draws, for example after fitting."""
+    loops = loops or Loops()
+    n = n or register["causal_samples"]
+    p = inputs if inputs is not None else draw(register, n, overrides)
+    n = len(p["shipments_2026"])
+    nr, nt, nk, ny = len(REGIONS), len(TYPES), len(TASKS), len(YEARS)
+
+    def one(x):
+        return np.broadcast_to(np.asarray(x, dtype=float), (n,))
+
+    # Fixed over time
+    wage_2026 = _axis(p, "wage", REGIONS, 1)
+    wage_growth = _axis(p, "wage_growth", REGIONS, 1)
+    work = np.concatenate(
+        [_axis(p, f"addressable_workers.{r}", TASKS, 3) for r in REGIONS], axis=1
+    ) * _axis(p, "worker_hours", REGIONS, 1)
+    feasible = np.concatenate(
+        [_axis(p, f"feasible_share.{t}", TASKS, 3) for t in TYPES], axis=2
+    )
+    # The shared error can raise the work available, never the feasible share.
+    work = work * _wide(p["addressable_scale"])
+
+    def by_type(mobile, fixed):
+        mobile = np.broadcast_to(_wide(mobile), (n, 1, 1, 1))
+        fixed = np.broadcast_to(_wide(fixed), (n, 1, 1, 1))
+        return np.concatenate([mobile, mobile, fixed], axis=2)
+
+    integration = by_type(p["integration_cost"], p["fixed_arm_integration"])
+    life = by_type(p["service_life"], p["fixed_arm_life"])
+    raw_mtbi_2026 = (
+        _wide(p["mtbi_2026"])
+        * _axis(p, "mtbi_type_factor", MOBILE, 2)
+        * _axis(p, "mtbi_task_factor", TASKS, 3)
+    )
+    certified = _axis(p, "certification_year", REGIONS, 1)
+    subsidy = 1 - _axis(p, "purchase_subsidy", REGIONS, 1)
+    # The last buyer is every humanoid outside V1: other uses and other regions.
+    tariff = np.zeros((nr + 1, nr))
+    for i, buyer in enumerate(REGIONS):
+        for j, maker in enumerate(REGIONS):
+            tariff[i, j] = p[f"tariff.{buyer}.{maker}"]
+    origin_cost = np.array([p[f"origin_cost.{r}"] for r in REGIONS])
+    intensity = np.array(
+        [[p[f"component_intensity.{t}.{c}"] for c in COMPONENTS] for t in MOBILE]
+    )
+
+    # State at the start of 2026
+    observed = p["shipments_2026"]
+    region_split = np.array([p[f"v1_region_split.{r}"] for r in REGIONS])
+    v1_all = observed * p["v1_share_of_shipments"]
+    v1_row_2026 = v1_all * (1 - region_split.sum())
+    other_uses = observed - v1_all
+    first = np.stack([v1_all, one(p["mobile_manipulators_2026"])], axis=1)
+    first[:, 0] *= region_split.sum()
+    # Starting robots are spread by region, then by the work available in each.
+    spread = (region_split / region_split.sum())[None, :, None, None] * (
+        work / work.sum(axis=3, keepdims=True)
+    )
+    units_2026 = np.zeros((n, nr, nt, nk))
+    units_2026[:, :, :2] = first[:, None, :, None] * spread
+    stock = np.zeros((n, nr, nt, nk))
+    stock[:, :, :2] = units_2026[:, :, :2] * p["prior_stock_ratio"]
+    trial_stock = np.zeros_like(stock)
+
+    built_2026 = np.stack([observed, one(p["mobile_manipulators_2026"])], axis=1)
+    cumulative_start = np.stack(
+        [
+            observed * 1.35,
+            np.maximum(p["cumulative_mobile_manipulators"], built_2026[:, 1]),
+        ],
+        axis=1,
+    )
+    cumulative = cumulative_start.copy()
+    # Average cost in a year reflects output to the middle of it. This year's output
+    # is not yet known, so last year's stands in for the first half.
+    reference = cumulative_start - built_2026 / 2
+    total = built_2026
+    unit_cost_2026 = np.stack(
+        [one(p["humanoid_cost_2026"]), one(p["mobile_manipulator_cost_2026"])], axis=1
+    )
+    floor = one(p["cost_floor_share"])[:, None]
+    learning = -np.log2(1 - one(p["learning_rate"]))[:, None]
+    assembly = one(p["assembly_capacity_2026"])[:, None] * np.array(
+        [p[f"assembly_split.{r}"] for r in REGIONS]
+    )
+    components = np.stack(
+        [one(p[f"component_capacity_2026.{c}"]) for c in COMPONENTS], axis=1
+    )
+    # Component plants take two years, so next year's capacity is already settled.
+    components_next = components
+    funding = np.ones(n)
+    progress = np.zeros(n)
+    data_hours = data_start = None
+    shipments_before = observed
+    price_before = None
+
+    f32 = np.float32
+    result = Result(
+        loops=loops,
+        inputs=p,
+        humanoid_shipments=np.empty((n, ny), f32),
+        industrial_installations=_copy_industrial(register, n),
+        v1_units=np.empty((n, ny, nr, nt), f32),
+        v1_demand=np.empty((n, ny, nr, nt), f32),
+        task_share=np.empty((n, ny, nr, nt, nk), f32),
+        paid_hours=np.empty((n, ny, nr, nt), f32),
+        mtbi=np.empty((n, ny, nt, nk), f32),
+        supervision=np.empty((n, ny, nt, nk), f32),
+        cost=np.empty((n, ny, nr, nt, nk), f32),
+        payback=np.empty((n, ny, nr, nt, nk), f32),
+        production_cost=np.empty((n, ny, 2), f32),
+        component_ceiling=np.empty((n, ny, len(COMPONENTS)), f32),
+        funding=np.empty((n, ny), f32),
+        binding=np.empty((n, ny, nr), np.int8),
+        binding_world=np.empty((n, ny), np.int8),
+        economic_demand_2026=np.empty(n),
+    )
+
+    for y, year in enumerate(YEARS):
+        # Capability
+        gain = progress.copy()
+        if loops.data and y:
+            gain += one(p["data_exponent"]) * np.log(data_hours / data_start)
+        raw = raw_mtbi_2026 * np.exp(_wide(gain))
+        ceiling = np.maximum(_wide(p["mtbi_ceiling"]), raw_mtbi_2026)
+        # Slows smoothly towards the ceiling and equals the 2026 value at the start.
+        mobile_mtbi = 1 / (1 / raw + 1 / ceiling - np.exp(-_wide(gain)) / ceiling)
+        mtbi = np.empty((n, 1, nt, nk))
+        mtbi[:, :, :2] = mobile_mtbi
+        mtbi[:, :, 2] = p["mtbi_fixed_arm"]
+        if loops.ai_progress:
+            gap = np.exp(-_wide(p["speed_catch_up"]) * y)
+        else:
+            gap = 1.0
+        top, start = _wide(p["relative_speed_limit"]), _wide(p["relative_speed_2026"])
+        speed = by_type(top - (top - start) * gap, p["fixed_arm_speed"])
+
+        # Production cost and landed price
+        if loops.cost:
+            midyear = cumulative + total / 2 if y else reference
+            volume = (midyear / reference) ** -learning
+            unit_cost = unit_cost_2026 * (floor + (1 - floor) * volume)
+        else:
+            unit_cost = unit_cost_2026
+        duty = np.broadcast_to(tariff, (n, nr + 1, nr)).copy()
+        extra = p["section_232.rate"] * (year >= one(p["section_232_year"]))
+        duty[:, 1, 0] += extra
+        duty[:, 1, 2] += extra
+        landed = origin_cost * (1 + duty)
+        appeal = landed ** -p["origin_choice_strength"]
+        if year > 2026:
+            appeal[:, 1, 0] *= 1 - p["import_ban.us"]
+            appeal[:, 2, 0] *= 1 - p["import_ban.europe"]
+        sourcing = appeal / appeal.sum(axis=2, keepdims=True)
+        buyer_factor = (sourcing * landed).sum(axis=2)[:, :nr, None]
+        markup = 1 + p["price_markup"]
+        price = np.empty((n, nr, nt, 1))
+        price[:, :, :2, 0] = unit_cost[:, None, :] * markup * buyer_factor
+        price[:, :, 2, 0] = p["fixed_arm_price"]
+        price[:, 1, 2, 0] *= 1 + extra
+        price *= subsidy
+
+        # Cost per useful hour and payback
+        wage = wage_2026 * (1 + wage_growth) ** y
+        economics = unit_economics(
+            wage=wage,
+            price=price,
+            integration=integration,
+            hours=_wide(p["scheduled_hours"]),
+            availability=p["availability"],
+            mtbi=mtbi,
+            minutes=_wide(p["intervention_minutes"]),
+            response=p["response_minutes"],
+            half_mtbi=_wide(p["monitoring_half_mtbi"]),
+            speed=speed,
+            good=p["good_output_share"],
+            life=life,
+            rate=p["discount_rate"],
+            maintenance=p["maintenance_share"],
+            energy=p["energy_cost"],
+            supervisor_factor=p["supervisor_wage_factor"],
+        )
+        useful = np.broadcast_to(economics["useful"], stock.shape)
+        operating = np.broadcast_to(economics["operating"], stock.shape)
+
+        # V1 demand
+        before = p["access_before_certification"]
+        access = np.ones((n, nr, nt, 1))
+        access[:, :, :1] = before + (1 - before) * np.clip(year - certified + 1, 0, 1)
+        shares = target_shares(
+            economics["payback"],
+            economics["cost"],
+            feasible * access,
+            _wide(p["payback_limit"]),
+            p["payback_spread"],
+            p["type_choice_strength"],
+        )
+        target = work * shares / useful
+        done = np.minimum(
+            1, np.divide(stock, target, out=np.ones_like(stock), where=target > 0)
+        )
+        pace = np.minimum(
+            1, _wide(p["adoption_external"]) + _wide(p["adoption_imitation"]) * done
+        )
+        retired = stock / life
+        demand = pace * np.maximum(0, target - stock) + np.minimum(
+            retired, np.maximum(0, target - stock + retired)
+        )
+        if y == 0:
+            result.economic_demand_2026[:] = demand[:, :, 0].sum(axis=(1, 2))
+            # 2026 is observed, so it replaces the model's demand for mobile robots.
+            paid = _wide(p["paid_share_2026"])
+            trials = units_2026 * (1 - paid)
+            demand[:, :, :2] = 0
+            pilots = units_2026 * paid
+            shipped_other = other_uses
+            ratio = np.ones((n, nr, 2))
+            limit = np.zeros((n, nr), np.int8)
+            limit_world = np.zeros(n, np.int8)
+            load = (
+                built_2026.sum(axis=1)[:, None]
+                * assembly
+                / assembly.sum(axis=1, keepdims=True)
+            )
+            component_load = built_2026 @ intensity
+            shipments = observed
+        else:
+            # Pilots go ahead whether or not they pay back, and follow funding.
+            trials = units_2026 * (1 - paid) * _wide(funding)
+            pilots = units_2026 * paid * _wide(funding)
+            growth = one(p["other_use_growth"]) * p["other_use_growth_decay"] ** (y - 1)
+            growth = growth + p["annual_log_sd"] * p["noise"][:, y]
+            cheaper = (unit_cost[:, 0] / price_before) ** -one(
+                p["other_use_price_elasticity"]
+            )
+            other_uses = other_uses * np.exp(growth) * cheaper
+            wanted_other = other_uses * funding ** p["funding_effect_on_other_uses"]
+            v1_wanted = (demand + pilots + trials)[:, :, :2].sum(axis=3)
+            # The rest of the world follows the three regions together.
+            row_wanted = v1_row_2026 * (v1_wanted[:, :, 0].sum(axis=1) / first[:, 0])
+            outside = wanted_other + row_wanted
+            orders = np.concatenate([v1_wanted.sum(axis=2), outside[:, None]], axis=1)
+            if loops.supply_limits:
+                made, load = assemble(orders, sourcing, assembly)
+                filled = np.divide(
+                    made.sum(axis=2), orders, out=np.ones_like(orders), where=orders > 0
+                )
+            else:
+                filled = np.ones_like(orders)
+                load = (orders[:, :, None] * sourcing).sum(axis=1)
+            ordered = np.stack(
+                [v1_wanted[:, :, 0].sum(axis=1) + outside, v1_wanted[:, :, 1].sum(1)],
+                axis=1,
+            )
+            component_load = ordered @ intensity
+            built = np.stack(
+                [
+                    (v1_wanted[:, :, 0] * filled[:, :nr]).sum(axis=1)
+                    + outside * filled[:, nr],
+                    (v1_wanted[:, :, 1] * filled[:, :nr]).sum(axis=1),
+                ],
+                axis=1,
+            )
+            use = built @ intensity
+            if loops.supply_limits:
+                cover = np.minimum(
+                    1,
+                    np.divide(components, use, out=np.ones_like(use), where=use > 0),
+                )
+            else:
+                cover = np.ones_like(use)
+            # A type is held back by the scarcest component it uses.
+            allowed = np.stack(
+                [
+                    np.where(intensity[t] > 0, cover, 1).min(axis=1)
+                    for t in range(len(MOBILE))
+                ],
+                axis=1,
+            )
+            ratio = filled[:, :nr, None] * allowed[:, None, :]
+            shipped_other = wanted_other * filled[:, nr] * allowed[:, 0]
+            total = built * allowed
+            shipments = total[:, 0]
+            tight = 2 + np.where(intensity[0] > 0, cover, 1).argmin(axis=1)
+            scarce = allowed[:, 0] < 0.999
+            limit = np.where(
+                scarce[:, None], tight[:, None], np.where(filled[:, :nr] < 0.999, 1, 0)
+            )
+            short = built[:, 0] < 0.999 * ordered[:, 0]
+            limit_world = np.where(scarce, tight, np.where(short, 1, 0))
+
+        delivered, trial_units = demand + pilots, trials.copy()
+        delivered[:, :, :2] *= ratio[..., None]
+        trial_units[:, :, :2] *= ratio[..., None]
+        # Robots beyond the target retire without being replaced.
+        stock_end = stock - retired + delivered
+        trial_stock = trial_stock * (1 - 1 / life) + trial_units
+
+        # Robots work half of the year in which they arrive or retire.
+        working = (stock + stock_end) / 2
+        helped = np.minimum(1, _wide(p["intervention_minutes"]) / 60 / mtbi)
+        yearly = working * operating * WEEKS / 1000  # million hours
+        trial_hours = trial_stock * operating * WEEKS / 1000
+        learned = (yearly + trial_hours)[:, :, :2].sum(axis=(1, 2, 3))
+        learned = learned + (
+            p["other_use_data_weight"] * shipped_other * OTHER_USE_HOURS / 1000
+        )
+        if y == 0:
+            data_start = data_hours = learned
+        else:
+            data_hours = data_hours + learned
+
+        r = result
+        r.humanoid_shipments[:, y] = shipments
+        r.v1_units[:, y] = (delivered + trial_units).sum(axis=3)
+        r.v1_demand[:, y] = (demand + pilots + trials).sum(axis=3)
+        r.task_share[:, y] = np.minimum(1, working * useful / work)
+        r.paid_hours[:, y] = (yearly * (1 - helped)).sum(axis=3)
+        r.mtbi[:, y] = mtbi[:, 0]
+        r.supervision[:, y] = economics["supervision"][:, 0]
+        r.cost[:, y] = economics["cost"]
+        r.payback[:, y] = economics["payback"]
+        r.production_cost[:, y] = unit_cost
+        r.component_ceiling[:, y] = components
+        r.funding[:, y] = funding
+        r.binding[:, y] = limit
+        r.binding_world[:, y] = limit_world
+
+        # State for next year
+        stock = stock_end
+        price_before = unit_cost[:, 0]
+        if y:
+            cumulative = cumulative + total + p["learning_spillover"] * total[:, ::-1]
+        headroom = p["capacity_headroom"]
+        if y == 0:
+            load_before = load / p["planning_trend_cap"]
+            component_before = component_load / p["planning_trend_cap"]
+        assembly = _expand(
+            assembly,
+            load,
+            load_before,
+            one(p["assembly_growth_limit"])[:, None],
+            funding[:, None],
+            headroom,
+            p["planning_trend_cap"],
+            1,
+        )
+        plans = (
+            component_load,
+            component_before,
+            one(p["component_growth_limit"])[:, None],
+            funding[:, None],
+            headroom,
+            p["planning_trend_cap"],
+            2,
+        )
+        if y == 0:
+            # Plants for 2027 were begun in response to growth up to 2026.
+            components_next = _expand(components, *plans)
+        components, components_next = components_next, _expand(components_next, *plans)
+        load_before, component_before = load, component_load
+        if loops.ai_progress:
+            progress = progress + np.log(one(p["mtbi_annual_growth"])) * (
+                funding ** p["funding_effect_on_ai"]
+            )
+        log_funding = p["funding_persistence"] * np.log(funding)
+        if loops.capital == "loop" and y:
+            surprise = np.log(shipments / shipments_before) - one(p["expected_growth"])
+            log_funding = log_funding + one(p["funding_response"]) * surprise
+        elif loops.capital == "random":
+            log_funding = log_funding - p["slump_size"] * (p["slump_year"] == year + 1)
+        funding = np.exp(np.clip(log_funding, math.log(0.2), math.log(3)))
+        shipments_before = shipments
+    return result
+
+
+def _copy_industrial(register: dict[str, Any], n: int) -> np.ndarray:
+    """The causal model does not explain IFR installations, so it copies them."""
+    r = copy.copy(register)
+    r["samples"] = n
+    return np.stack(list(baseline.run(r)["industrial"].values()), axis=1)
+
+
+def regime(register: dict[str, Any], name: str | None) -> dict[str, Any]:
+    """Input overrides for a named policy regime."""
+    if name is None:
+        return {}
+    regimes = values(register, "policy_regimes")
+    if name not in regimes:
+        raise ValueError(f"unknown policy regime {name}; choose from {sorted(regimes)}")
+    return regimes[name]
+
+
+def without(loops: Loops, names: list[str]) -> Loops:
+    """Switch off the named loops."""
+    off = {"data": False, "cost": False, "capital": "off"}
+    return replace(loops, **{name: off[name] for name in names})

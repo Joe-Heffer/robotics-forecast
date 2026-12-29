@@ -1,13 +1,15 @@
 """Command line entry point. Run from the repository root."""
 
 import argparse
+import csv
+import json
 import os
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from . import assumptions, baseline, diff, scoring, site
+from . import analysis, assumptions, baseline, causal, diff, scoring, site
 
 
 def simulate(path: Path | str = "assumptions.yaml") -> None:
@@ -56,6 +58,140 @@ def run_diff(
         print(diff.format_text(results, changed=changed, model=model))
 
 
+def _show(value: float | None, width: int = 9) -> str:
+    if value is None or not np.isfinite(value):
+        return f"{'never':>{width}}"
+    digits = 0 if abs(value) >= 100 else 1 if abs(value) >= 10 else 2
+    return f"{value:>{width}.{digits}f}"
+
+
+def simulate_causal(args: argparse.Namespace) -> None:
+    register = assumptions.load(args.assumptions)
+    if args.supply_only:
+        loops = causal.SUPPLY_ONLY
+    else:
+        loops = causal.Loops(capital=args.capital)
+    loops = causal.without(loops, args.off)
+    overrides = causal.regime(register, args.policy)
+    result = causal.simulate(register, loops, args.samples, overrides)
+    if args.fit:
+        result = analysis.fit(register, result).result
+    if args.format == "table":
+        print_causal(result)
+        return
+    rows = analysis.summary(result)
+    if args.format == "json":
+        json.dump(rows, sys.stdout, indent=1)
+        print()
+        return
+    names = ["metric", "year", "region", "type", "task", "limit", "unit"]
+    names += ["p10", "p50", "p90", "share"]
+    writer = csv.DictWriter(sys.stdout, names, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+
+
+def print_causal(result: causal.Result) -> None:
+    r, mobile = result, len(causal.MOBILE)
+    hours = r.paid_hours[..., :mobile].sum(axis=(2, 3))
+    tables = [
+        ("Humanoid shipments, all uses (thousands)", r.humanoid_shipments),
+        (
+            "Industrial installations (thousands), copied from the baseline",
+            r.industrial_installations,
+        ),
+        ("Paid autonomous hours, mobile robots (millions)", hours),
+        ("MTBI (operating hours) *", r.mtbi[:, :, 0, 0]),
+        ("H95 (operating hours) *", r.mtbi[:, :, 0, 0] * causal.H95_FACTOR),
+        ("Supervision (minutes per operating hour) *", r.supervision[:, :, 0, 0]),
+    ]
+    for i, region in enumerate(causal.REGIONS):
+        units = r.v1_units[:, :, i, :mobile].sum(axis=2)
+        tables += [
+            (f"{region}: mobile robots for V1 uses (thousands)", units),
+            (f"{region}: cost per useful hour (US$) *", r.cost[:, :, i, 0, 0]),
+            (f"{region}: payback (months) *", r.payback[:, :, i, 0, 0]),
+        ]
+    tables += [
+        ("Humanoid production cost (US$)", r.production_cost[:, :, 0]),
+        (
+            "Component ceiling (thousand humanoids)",
+            analysis.component_ceiling(r),
+        ),
+    ]
+    print("Causal model. * is a humanoid handling totes.")
+    for title, sample in tables:
+        print(f"\n{title}")
+        print("      " + "".join(f"{year:>9}" for year in causal.YEARS))
+        for label, line in zip(
+            ("10%", "50%", "90%"), analysis.quantiles(sample), strict=True
+        ):
+            print(f"{label:>6}" + "".join(_show(x) for x in line))
+    print("\nWhat limits humanoid output (share of runs, worldwide)")
+    print(" " * 14 + "".join(f"{year:>6}" for year in causal.YEARS))
+    shares = analysis.binding_shares(r.binding_world)
+    for i, limit in enumerate(causal.LIMITS):
+        print(f"{limit:<14}" + "".join(f"{x:>6.0%}" for x in shares[:, i]))
+
+
+def compare(path: Path | str, samples: int | None) -> None:
+    print("Median results. Robots in thousands, paid hours in millions.")
+    print("Shift is the Kolmogorov-Smirnov distance from the default, the larger of")
+    print(f"2030 and 2035. Below {analysis.MATERIAL_DISTANCE} is not material.")
+    print("Units are mobile robots for V1 uses, 2026-35. 10k is the first year in")
+    print("which the median passes 10,000 (- if none).\n")
+    print(
+        f"{'':<20}{'ships':>8}{'ships':>8}{'shift':>7}{'hours':>8}{'shift':>7}"
+        f"{'China':>7}{'units':>8}{'units':>8}{'units':>8}{'10k':>6}{'10k':>6}{'10k':>6}"
+    )
+    print(
+        f"{'case':<20}{'2030':>8}{'2035':>8}{'':>7}{'2035':>8}{'':>7}"
+        f"{'share':>7}{'China':>8}{'US':>8}{'Europe':>8}{'China':>6}{'US':>6}{'Eur':>6}"
+    )
+    for row in analysis.compare(assumptions.load(path), samples):
+        print(
+            f"{row['case']:<20}{row['shipments_2030']:>8.0f}"
+            f"{row['shipments_2035']:>8.0f}{row['distance_shipments']:>7.2f}"
+            f"{row['paid_hours_2035']:>8.0f}{row['distance_hours']:>7.2f}"
+            f"{row['china_share']:>7.0%}"
+            + "".join(f"{row[f'{x}_units']:>8.0f}" for x in causal.REGIONS)
+            + "".join(f"{row[f'{x}_10k_year'] or '-':>6}" for x in causal.REGIONS)
+        )
+
+
+def sensitivity(path: Path | str, samples: int | None, top: int) -> None:
+    register = assumptions.load(path)
+    result = causal.simulate(register, n=samples)
+    print("Rank correlation of each uncertain input with the result")
+    names = list(analysis.outcomes(result))
+    print(f"{'input':<40}{'status':<11}" + "".join(f"{x:>17}" for x in names))
+    for row in analysis.sensitivity(register, result)[:top]:
+        print(
+            f"{row['input']:<40}{row['status']:<11}"
+            + "".join(f"{row[x]:>17.2f}" for x in names)
+        )
+
+
+def fit(path: Path | str, samples: int | None) -> None:
+    register = assumptions.load(path)
+    before = causal.simulate(register, n=samples)
+    after = analysis.fit(register, before)
+    runs = len(after.index)
+    print(f"Effective runs after the 2026 check: {after.effective_runs:.0f} of {runs}")
+    print(f"\n{'result (10%, 50%, 90%)':<26}{'before':^27}{'after':^27}")
+    old, new = analysis.outcomes(before), analysis.outcomes(after.result)
+    for name in old:
+        cells = [_show(x) for o in (old, new) for x in analysis.quantiles(o[name])]
+        print(f"{name:<26}" + "".join(cells))
+    print("\nInputs the check changes most (shift is the Kolmogorov-Smirnov distance)")
+    print(f"{'input':<26}{'before':^27}{'after':^27}{'shift':>7}")
+    for row in after.narrowed[:8]:
+        cells = [_show(x) for x in row["before"] + row["after"]]
+        print(f"{row['input']:<26}" + "".join(cells) + f"{row['distance']:>7.2f}")
+    left = sum(r["distance"] < analysis.MATERIAL_DISTANCE for r in after.narrowed)
+    print(f"\n{left} of {len(after.narrowed)} uncertain inputs are left as judgement.")
+
+
 def backtest(path: Path | str = "backtests/ifr_2022_forecast.csv") -> None:
     rows = scoring.read_csv(path)
     for label, column in (
@@ -84,16 +220,70 @@ def score(
     )
 
 
+def _positive(text: str) -> int:
+    value = int(text)
+    if value <= 0:
+        raise argparse.ArgumentTypeError("must be positive")
+    return value
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="robotics-forecast", description=__doc__)
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    sim_parser = subparsers.add_parser("simulate", help="Run baseline quantiles")
+    sim_parser = subparsers.add_parser(
+        "simulate", help="Run a model and print quantiles"
+    )
     sim_parser.add_argument(
         "--assumptions",
         default="assumptions.yaml",
         help="Path to the assumptions YAML file",
     )
+
+    sim_parser.add_argument(
+        "--model", choices=("baseline", "causal"), default="baseline"
+    )
+    options = sim_parser.add_argument_group("causal model only")
+    options.add_argument("--samples", type=_positive, help="Number of runs")
+    options.add_argument(
+        "--off",
+        nargs="+",
+        choices=("data", "cost", "capital"),
+        default=[],
+        help="Switch off feedback loops",
+    )
+    options.add_argument(
+        "--capital",
+        choices=("loop", "random", "off"),
+        default="random",
+        help="Funding: responds to shipments, one random slump, or constant",
+    )
+    options.add_argument(
+        "--supply-only",
+        action="store_true",
+        help="Costs and supply limits only, with capability held at 2026",
+    )
+    options.add_argument("--policy", help="Policy regime from the assumptions file")
+    options.add_argument(
+        "--fit", action="store_true", help="Drop runs that contradict 2026"
+    )
+    options.add_argument("--format", choices=("table", "json", "csv"), default="table")
+
+    for name, text in (
+        ("compare", "Switch loops and policies one at a time"),
+        ("sensitivity", "Rank the uncertain inputs of the causal model"),
+        ("fit", "Check the causal model against 2026 and report the effect"),
+    ):
+        sub = subparsers.add_parser(name, help=text)
+        sub.add_argument("--assumptions", default="assumptions.yaml")
+        sub.add_argument(
+            "--samples",
+            type=_positive,
+            # Enough for medians, since every case shares the same draws.
+            default=10_000 if name == "compare" else None,
+        )
+        if name == "sensitivity":
+            sub.add_argument("--top", type=_positive, default=15)
 
     val_parser = subparsers.add_parser(
         "validate", help="Validate assumptions, observations, and provenance links"
@@ -165,7 +355,23 @@ def main(argv: list[str] | None = None) -> None:
 
     args = parser.parse_args(argv)
     if args.command == "simulate":
-        simulate(args.assumptions)
+        if args.model == "causal":
+            try:
+                simulate_causal(args)
+            except ValueError as error:
+                parser.error(str(error))
+        else:
+            changed = args.samples or args.off or args.supply_only or args.policy
+            changed = changed or args.fit or args.capital != "random"
+            if changed or args.format != "table":
+                sim_parser.error("these options need --model causal")
+            simulate(args.assumptions)
+    elif args.command == "compare":
+        compare(args.assumptions, args.samples)
+    elif args.command == "sensitivity":
+        sensitivity(args.assumptions, args.samples, args.top)
+    elif args.command == "fit":
+        fit(args.assumptions, args.samples)
     elif args.command == "validate":
         validate(args.assumptions, args.observations, args.stale_days)
     elif args.command == "diff":

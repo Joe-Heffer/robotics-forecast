@@ -92,6 +92,25 @@ def test_estimated_input_requires_source(tmp_path):
         assumptions.load(a_dst)
 
 
+@pytest.mark.parametrize(
+    ("source", "valid"),
+    [
+        ("US: https://example.com/us Europe: https://example.com/eu", True),
+        ("Company annual report", False),
+        ("ftp://example.com", False),
+    ],
+)
+def test_source_may_label_several_urls(tmp_path, source, valid):
+    a_dst, _, data = _copy_fixture(tmp_path)
+    data["causal"]["wage"]["source"] = source
+    _write_yaml(a_dst, data)
+    if valid:
+        assumptions.load(a_dst)
+    else:
+        with pytest.raises(ValueError, match="source"):
+            assumptions.load(a_dst)
+
+
 def test_measured_and_estimated_require_last_verified(tmp_path):
     a_dst, obs_dst, data = _copy_fixture(tmp_path)
     del data["humanoid"]["shipped_jan_sep_2026"]["last_verified"]
@@ -220,7 +239,8 @@ def test_validate_observations_rejects_invalid_csv(tmp_path, bad_csv, match):
         assumptions.validate_observations(bad)
 
 
-def test_cli_validate_warns_and_fails(tmp_path, capsys):
+def test_cli_validate_warns_and_fails(tmp_path, capsys, monkeypatch):
+    monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
     a_dst, obs_dst, data = _copy_fixture(tmp_path)
     data["humanoid"]["shipped_jan_sep_2026"]["last_verified"] = "2020-01-01"
     _write_yaml(a_dst, data)

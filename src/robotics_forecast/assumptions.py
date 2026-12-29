@@ -2,6 +2,7 @@
 
 import csv
 import math
+import re
 from datetime import date
 from pathlib import Path
 from typing import Any
@@ -48,6 +49,11 @@ def _is_number(value: Any) -> bool:
 
 def _is_http_url(value: Any) -> bool:
     return isinstance(value, str) and value.startswith(("https://", "http://"))
+
+
+def _cites_url(value: Any) -> bool:
+    """Accept one URL, or labelled URLs such as ``China: https://... US: https://...``."""
+    return isinstance(value, str) and re.search(r"\bhttps?://\S", value) is not None
 
 
 def _parse_iso_date(value: Any, label: str) -> date:
@@ -194,9 +200,10 @@ def load(path: Path | str = "assumptions.yaml") -> dict[str, Any]:
     register = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(register, dict):
         raise ValueError("assumptions register must be a mapping")
-    samples = register.get("samples")
-    if isinstance(samples, bool) or not isinstance(samples, int) or samples <= 0:
-        raise ValueError("samples must be a positive integer")
+    for name in ("samples", "causal_samples"):
+        samples = register.get(name)
+        if isinstance(samples, bool) or not isinstance(samples, int) or samples <= 0:
+            raise ValueError(f"{name} must be a positive integer")
     for group in REQUIRED_GROUPS:
         if not isinstance(register.get(group), dict):
             raise ValueError(f"{group}: group is missing or not a mapping")
@@ -227,7 +234,7 @@ def load(path: Path | str = "assumptions.yaml") -> dict[str, Any]:
                 raise ValueError(f"{label}: rationale is missing")
             source = entry.get("source")
             if status in {"measured", "estimated"}:
-                if not _is_http_url(source):
+                if not _cites_url(source):
                     raise ValueError(f"{label}: {status} inputs need an http(s) source")
             elif source is not None and (not isinstance(source, str) or not source):
                 raise ValueError(f"{label}: source must be a non-empty string")

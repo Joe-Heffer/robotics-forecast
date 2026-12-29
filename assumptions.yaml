@@ -1,9 +1,10 @@
-# Inputs to the trend-line baseline.
+# Inputs to the trend-line baseline (humanoid, industrial) and the causal model (causal, policy_regimes).
 # status: measured (observed), estimated (derived from data), guess (judgement)
 # Units: humanoid and industrial figures are thousands of robots a year.
 version: 1
 seed: 42
 samples: 200000
+causal_samples: 50000
 
 humanoid:
   shipped_jan_sep_2026:
@@ -83,3 +84,391 @@ industrial:
     form_factor: industrial
     last_verified: 2026-12-29
     rationale: Shaded down from the IFR's 7% a year to 2029, then held to 2035 with no published forecast to check it.
+
+# Causal model. Money is in constant 2026 US dollars. Robots are in thousands.
+# A value can be a number, {p10, p90} (lognormal), {low, mode, high} (triangular),
+# or a mapping by region, robot type, task or component whose entries are any of these.
+causal:
+  # Starting point, 2026
+  v1_share_of_shipments:
+    value: {low: 0.12, mode: 0.18, high: 0.24}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-soar-nearly-300-percent-yoy-in-h1-2026
+    rationale: Manufacturing (13%) and logistics (5%) in the first half of 2026. The range allows for change in the second half.
+  v1_region_split:
+    value: {china: 0.75, us: 0.1, europe: 0.05}
+    status: guess
+    rationale: No regional split by use is published. The remaining 10% is the rest of the world.
+  mobile_manipulators_2026:
+    value: {p10: 1.0, p90: 5.0}
+    status: guess
+    rationale: Deliveries for V1 uses in the three regions. No count on the V1 definition was found.
+  paid_share_2026:
+    value: {low: 0.1, mode: 0.3, high: 0.6}
+    status: guess
+    rationale: Many units in factories are trials or belong to the maker's own group.
+  prior_stock_ratio:
+    value: 0.25
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://unscarcity.ai/a/humanoid-robots
+    rationale: Robots in V1 use before 2026 as a share of 2026 deliveries, from about 16,000 humanoids shipped in 2025.
+
+  # Capability
+  mtbi_2026:
+    value: {p10: 0.5, p90: 8.0}
+    status: guess
+    rationale: Hours, for a humanoid handling totes. Vendors do not publish intervention counts, so this spans hand-held trials and one intervention a shift.
+  mtbi_task_factor:
+    value: {tote_handling: 1.0, palletising: 1.0, machine_tending: 0.7, kitting_assembly: 0.25}
+    status: guess
+    rationale: Kitting and assembly need the most dexterity and have the most ways to fail.
+  mtbi_type_factor:
+    value: {humanoid: 1.0, mobile_manipulator: 2.0}
+    status: guess
+    rationale: Wheels and fewer joints leave less to go wrong.
+  mtbi_fixed_arm:
+    value: 200
+    status: guess
+    rationale: Hours, for a mature fixed cell. Held constant.
+  mtbi_annual_growth:
+    value: {p10: 1.2, p90: 2.4}
+    status: guess
+    rationale: Yearly multiple from compute, algorithms and simulation together. Published evidence does not separate them.
+  data_exponent:
+    value: {low: 0.0, mode: 0.1, high: 0.5}
+    status: guess
+    rationale: MTBI rises with cumulative robot-hours to this power. The range includes no effect.
+  mtbi_ceiling:
+    value: {p10: 30, p90: 5000}
+    status: guess
+    rationale: Hours. A low draw gives a reliability plateau, a high draw does not bind by 2035.
+  other_use_data_weight:
+    value: 0.1
+    status: guess
+    rationale: Value of an hour of robot use outside factories and warehouses relative to one inside.
+  relative_speed_2026:
+    value: {low: 0.25, mode: 0.45, high: 0.65}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://www.roboticscenter.ai/use-cases/humanoid-warehouse-deployment
+    rationale: Secondary sources put humanoid tote picking at 40-60% of human rate and less for unstructured picks. Not independently checked.
+  relative_speed_limit:
+    value: {low: 0.7, mode: 1.0, high: 1.4}
+    status: guess
+    rationale: Long-run speed relative to a worker for mobile robots.
+  speed_catch_up:
+    value: {low: 0.05, mode: 0.15, high: 0.35}
+    status: guess
+    rationale: Share of the remaining speed gap closed each year.
+  fixed_arm_speed:
+    value: 1.3
+    status: guess
+    rationale: Fixed cells usually run faster than a worker on the same narrow task.
+  good_output_share:
+    value: 0.97
+    status: guess
+    rationale: Right-first-time rate relative to a worker.
+
+  # Use and supervision
+  scheduled_hours:
+    value: {low: 40, mode: 80, high: 140}
+    status: guess
+    rationale: Hours a week, from one shift to nearly continuous.
+  availability:
+    value: 0.88
+    status: guess
+    rationale: Share of scheduled hours left after charging and planned maintenance, before stops for help.
+  intervention_minutes:
+    value: {p10: 3, p90: 20}
+    status: guess
+    rationale: Human minutes to put one intervention right.
+  response_minutes:
+    value: 5
+    status: guess
+    rationale: Wait for help to arrive. It costs robot time only.
+  monitoring_half_mtbi:
+    value: {p10: 0.3, p90: 5.0}
+    status: guess
+    rationale: MTBI in hours at which one person can watch two robots. Monitoring falls as MTBI rises beyond it.
+  supervisor_wage_factor:
+    value: 1.3
+    status: guess
+    rationale: Technicians cost more than the workers replaced.
+
+  # Labour and the work available
+  wage:
+    value: {china: 6.5, us: 48.0, europe: 36.0}
+    status: estimated
+    last_verified: 2026-12-29
+    source: "China: https://www.stats.gov.cn/english/PressRelease//202605/t20260518_1963740.html US: https://www.bls.gov/charts/employer-costs-for-employee-compensation/costs-by-industry.htm Europe: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20250328-1"
+    rationale: Loaded US$ an hour. China is 80,739 yuan a year for production staff in 2025, with a guessed 30% on-costs and 2,300 hours. US is between manufacturing ($47.64) and transport and warehousing ($49.70). Europe is EU industry (34 euros in 2024), nudged down for lower-wage countries in the IFR grouping.
+  wage_growth:
+    value: {china: 0.04, us: 0.01, europe: 0.01}
+    status: guess
+    rationale: Yearly real growth.
+  worker_hours:
+    value: {china: 48, us: 40, europe: 38}
+    status: guess
+    rationale: Paid hours a week.
+  addressable_workers:
+    value:
+      china: {tote_handling: 6000, palletising: 2500, machine_tending: 8000, kitting_assembly: 25000}
+      us: {tote_handling: 1500, palletising: 500, machine_tending: 900, kitting_assembly: 2500}
+      europe: {tote_handling: 2000, palletising: 800, machine_tending: 2200, kitting_assembly: 6500}
+    status: guess
+    rationale: Thousands of full-time workers on tasks not already automated. Orders of magnitude only, to be replaced by the data work in issue 8.
+  addressable_scale:
+    value: {p10: 0.4, p90: 2.0}
+    status: guess
+    rationale: Shared error in the worker counts and feasible shares.
+  feasible_share:
+    value:
+      humanoid: {tote_handling: 0.5, palletising: 0.3, machine_tending: 0.5, kitting_assembly: 0.2}
+      mobile_manipulator: {tote_handling: 0.45, palletising: 0.25, machine_tending: 0.45, kitting_assembly: 0.12}
+      fixed_arm: {tote_handling: 0.12, palletising: 0.4, machine_tending: 0.25, kitting_assembly: 0.08}
+    status: guess
+    rationale: Largest share of the work each type could do if it were cheap and reliable enough.
+
+  # Cost to the buyer
+  humanoid_cost_2026:
+    value: {p10: 25000, p90: 60000}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://www.grabarobot.com/blog/humanoid-robot-bill-of-materials-cost-2026/
+    rationale: Production cost of an industrial-grade unit made in China. Spans published parts estimates of about $35,000 (Bank of America, China supply chain) and $55,000 (Morgan Stanley), read from secondary sources.
+  mobile_manipulator_cost_2026:
+    value: {p10: 25000, p90: 70000}
+    status: guess
+    rationale: Production cost of a mobile base with one or two arms.
+  fixed_arm_price:
+    value: 35000
+    status: guess
+    rationale: Price of an arm and controller. Mature, so held constant.
+  price_markup:
+    value: 0.35
+    status: guess
+    rationale: Price over production cost.
+  integration_cost:
+    value: {p10: 10000, p90: 60000}
+    status: guess
+    rationale: One-off site cost per mobile robot.
+  fixed_arm_integration:
+    value: 110000
+    status: guess
+    rationale: Cells, guarding and tooling usually cost several times the arm.
+  service_life:
+    value: {low: 2.5, mode: 5, high: 8}
+    status: guess
+    rationale: Years, for mobile robots.
+  fixed_arm_life:
+    value: 12
+    status: guess
+    rationale: Years.
+  discount_rate:
+    value: 0.1
+    status: guess
+    rationale: Real cost of capital.
+  maintenance_share:
+    value: 0.1
+    status: guess
+    rationale: Yearly maintenance as a share of price.
+  energy_cost:
+    value: 0.07
+    status: guess
+    rationale: US$ per operating hour, about 0.6 kW at $0.12 a kWh.
+
+  # Adoption
+  payback_limit:
+    value: {low: 12, mode: 24, high: 40}
+    status: guess
+    rationale: Months at which half of buyers would invest.
+  payback_spread:
+    value: 0.5
+    status: guess
+    rationale: Log standard deviation of payback limits between buyers.
+  type_choice_strength:
+    value: 2.0
+    status: guess
+    rationale: How sharply buyers favour the cheaper robot type.
+  adoption_external:
+    value: {p10: 0.005, p90: 0.05}
+    status: guess
+    rationale: Bass model. Share of the remaining gap closed each year without imitation.
+  adoption_imitation:
+    value: {p10: 0.2, p90: 0.7}
+    status: guess
+    rationale: Bass model. Extra yearly share as peers adopt.
+
+  # Learning and supply
+  learning_rate:
+    value: {low: 0.05, mode: 0.15, high: 0.25}
+    status: guess
+    rationale: Fall in production cost for each doubling of cumulative output.
+  cost_floor_share:
+    value: {low: 0.1, mode: 0.2, high: 0.4}
+    status: guess
+    rationale: Materials and energy as a share of the 2026 cost.
+  learning_spillover:
+    value: 0.3
+    status: guess
+    rationale: Weight of the other mobile robot type's output in cumulative output.
+  cumulative_mobile_manipulators:
+    value: 15
+    status: guess
+    rationale: Thousands built by the end of 2026.
+  assembly_capacity_2026:
+    value: {p10: 70, p90: 160}
+    status: guess
+    rationale: Thousands of mobile robots a year. Above 2026 output, because makers have announced plants ahead of orders.
+  assembly_split:
+    value: {china: 0.85, us: 0.11, europe: 0.04}
+    status: guess
+    rationale: Most humanoids shipped in 2026 were made in China.
+  assembly_growth_limit:
+    value: {p10: 0.4, p90: 1.5}
+    status: guess
+    rationale: Largest yearly growth in assembly capacity at normal funding.
+  component_capacity_2026:
+    value:
+      reducers: {p10: 100, p90: 400}
+      roller_screws: {p10: 60, p90: 300}
+      hands: {p10: 70, p90: 300}
+    status: guess
+    source: https://epoch.ai/blog/how-fast-could-robot-production-scale-up
+    rationale: Humanoid sets a year in thousands. Reducers are Epoch AI's ceiling of 500,000 less supply kept by industrial robots. No figures were found for screws or hands.
+  component_growth_limit:
+    value: {p10: 0.25, p90: 0.9}
+    status: guess
+    rationale: Largest yearly growth in component capacity at normal funding.
+  component_intensity:
+    value:
+      humanoid: {reducers: 1.0, roller_screws: 0.5, hands: 0.8}
+      mobile_manipulator: {reducers: 0.5, roller_screws: 0.0, hands: 0.4}
+    status: guess
+    rationale: Humanoid sets per robot. Many humanoids use rotary joints only, and many mobile manipulators use simple grippers.
+  capacity_headroom:
+    value: 1.25
+    status: guess
+    rationale: Makers aim for this multiple of the orders they expect.
+  planning_trend_cap:
+    value: 1.5
+    status: guess
+    rationale: Makers extend last year's growth in orders over the lead time, up to this yearly multiple.
+
+  # Humanoids for other uses
+  other_use_growth:
+    value: {low: 0.05, mode: 0.45, high: 0.85}
+    status: guess
+    rationale: Log growth in 2027 at constant price, for research, entertainment, reception, retail and homes.
+  other_use_growth_decay:
+    value: 0.88
+    status: guess
+    rationale: Growth in each year as a share of the year before.
+  other_use_price_elasticity:
+    value: {p10: 0.3, p90: 1.5}
+    status: guess
+    rationale: Response of other uses to a lower price.
+  annual_log_sd:
+    value: 0.2
+    status: guess
+    rationale: Year-to-year variation in other uses, as in the baseline.
+
+  # Capital
+  funding_response:
+    value: {low: 0.0, mode: 0.5, high: 1.5}
+    status: guess
+    rationale: Log change in funding for each unit of log growth above or below what investors expect.
+  expected_growth:
+    value: {low: 0.1, mode: 0.35, high: 0.7}
+    status: guess
+    rationale: Log yearly shipment growth that investors expect.
+  funding_persistence:
+    value: 0.6
+    status: guess
+    rationale: Share of a funding boom or slump that carries into the next year.
+  funding_effect_on_ai:
+    value: 0.3
+    status: guess
+    rationale: Elasticity of capability growth to funding.
+  funding_effect_on_other_uses:
+    value: 0.6
+    status: guess
+    rationale: Elasticity of other uses to funding. Much of this demand is research and demonstration.
+
+  # Policy
+  tariff:
+    value:
+      china: {china: 0.0, us: 0.1, europe: 0.08}
+      us: {china: 0.4, us: 0.0, europe: 0.15}
+      europe: {china: 0.02, us: 0.02, europe: 0.0}
+    status: guess
+    source: https://keeprobots.com/notes/us-tariffs-chinese-made-robots-2026/
+    rationale: By buyer, then maker. The US rate on China is from one unofficial source and the others are guesses.
+  section_232:
+    value: {probability: 0.5, rate: 0.25, first_year: 2027, last_year: 2029}
+    status: guess
+    rationale: An extra US tariff on all imported robots. A finding in October 2026 set no rate. Forecast F06 gives 45% by the end of 2027.
+  import_ban:
+    value: {us: 0, europe: 0}
+    status: guess
+    rationale: Set to 1 to bar robots made in China.
+  origin_cost:
+    value: {china: 1.0, us: 1.6, europe: 1.5}
+    status: guess
+    rationale: Production cost relative to China.
+  origin_choice_strength:
+    value: 4.0
+    status: guess
+    rationale: How sharply buyers favour the cheaper place of manufacture.
+  purchase_subsidy:
+    value: {china: 0.1, us: 0.0, europe: 0.0}
+    status: guess
+    rationale: Share of the price paid by government.
+  certification_year:
+    value:
+      china: {low: 2026, mode: 2027, high: 2030}
+      us: {low: 2027, mode: 2028, high: 2032}
+      europe: {low: 2027, mode: 2029, high: 2033}
+    status: guess
+    rationale: When safety rules allow humanoids to work near people without fencing.
+  access_before_certification:
+    value: 0.25
+    status: guess
+    rationale: Share of humanoid work that can be done behind fences or in separate areas.
+
+# Each regime replaces the named causal inputs. Regimes are what-if cases with no probability attached.
+policy_regimes:
+  free-trade:
+    value:
+      tariff: {china: {china: 0, us: 0, europe: 0}, us: {china: 0, us: 0, europe: 0}, europe: {china: 0, us: 0, europe: 0}}
+      section_232: {probability: 0, rate: 0, first_year: 2027, last_year: 2029}
+    status: guess
+    rationale: No tariffs on robots.
+  high-tariffs:
+    value:
+      section_232: {probability: 1, rate: 0.5, first_year: 2027, last_year: 2027}
+      tariff: {china: {china: 0, us: 0.25, europe: 0.08}, us: {china: 0.4, us: 0, europe: 0.15}, europe: {china: 0.3, us: 0.02, europe: 0}}
+    status: guess
+    rationale: A 50% Section 232 tariff and a 30% European tariff on robots made in China.
+  import-ban:
+    value:
+      import_ban: {us: 1, europe: 1}
+    status: guess
+    rationale: The US and Europe bar robots made in China from 2027. Chinese export controls would act in the same way.
+  slow-certification:
+    value:
+      certification_year: {china: 2030, us: 2032, europe: 2033}
+    status: guess
+    rationale: The late end of the range.
+  fast-certification:
+    value:
+      certification_year: {china: 2027, us: 2027, europe: 2027}
+    status: guess
+    rationale: The early end of the range.
+  western-subsidies:
+    value:
+      purchase_subsidy: {china: 0.1, us: 0.25, europe: 0.25}
+    status: guess
+    rationale: The US and Europe pay a quarter of the price.

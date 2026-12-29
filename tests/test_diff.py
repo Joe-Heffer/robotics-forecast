@@ -1,5 +1,4 @@
 import copy
-import subprocess
 from pathlib import Path
 
 import numpy as np
@@ -76,11 +75,14 @@ def test_diff_formatters_and_cli(tmp_path, capsys):
 
 
 def test_legacy_untyped_assumptions_diff_cleanly(tmp_path):
-    legacy_text = subprocess.check_output(
-        ["git", "show", "main:assumptions.yaml"], cwd=ROOT, text=True
-    )
+    """Files from before named distributions keep the parameters in ``value``."""
+    legacy = yaml.safe_load((ROOT / "assumptions.yaml").read_text(encoding="utf-8"))
+    for group, name in (("humanoid", "shipped_q4_2026"), ("industrial", "growth_2026")):
+        entry = legacy[group][name]
+        spec = entry.pop("distribution")
+        entry["value"] = {k: v for k, v in spec.items() if k != "type"}
     legacy_path = tmp_path / "legacy.yaml"
-    legacy_path.write_text(legacy_text, encoding="utf-8")
+    legacy_path.write_text(yaml.safe_dump(legacy, sort_keys=False), encoding="utf-8")
 
     legacy_reg = assumptions.load(legacy_path)
     head_reg = assumptions.load(ROOT / "assumptions.yaml")

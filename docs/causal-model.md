@@ -1,6 +1,6 @@
-# Causal model (draft)
+# Causal model
 
-These are working definitions for version 1 (V1), to be refined as better sources turn up. The model itself is a design, and none of it is implemented.
+These are working definitions for version 1 (V1), to be refined as better sources turn up. A first version is implemented in `src/robotics_forecast/causal.py`. See [how it works](#implementation) and [what it shows](causal-results.md). The trend line still supplies the published forecasts.
 
 ```mermaid
 flowchart LR
@@ -177,6 +177,30 @@ These have no published series, so the model must treat them as uncertain inputs
 * Demand when supply is binding (no proxy)
 * Humanoids for V1 uses by region (no proxy; the use split is global)
 
+## Implementation
+
+The model steps through 2026 to 2035 for 50,000 random runs. 2026 deliveries of mobile robots are set to observed or estimated figures, and later years are simulated. It covers three regions, three robot types and four task groups: tote handling, palletising, machine tending, and kitting and assembly. Every input is in the `causal` section of `assumptions.yaml`.
+
+| Link | Equation used | Main simplification |
+|---|---|---|
+| Capability | `MTBI` grows by a yearly multiple for AI progress and by cumulative robot-hours to a power, and slows towards a ceiling | One trend stands for compute, algorithms and simulation. The ceiling gives a reliability plateau. |
+| Supervision | Minutes per intervention / `MTBI`, plus watching time that falls as `MTBI` rises | No published data on watching time |
+| Cost and payback | [The formula above](#cost-per-human-equivalent-useful-hour) | Speed rises towards a limit. Fixed arms do not improve. |
+| Competition | Buyers invest if payback is within their limit. Types share each task by cost, and shares never exceed the work available. | Displaced workers’ wages do not respond |
+| Adoption | Bass model: a share of the remaining gap closes each year, and faster as peers adopt. Pilots continue at the 2026 rate and follow funding. | One pace for all regions and tasks |
+| Production cost | Wright’s law above a floor, with some learning shared between humanoids and mobile manipulators | No separate curves for components |
+| Assembly | Capacity in China, the US and Europe. Buyers choose makers by landed cost. | Other producing countries are left out |
+| Components | Worldwide ceilings for reducers, roller screws and hands, shared with humanoids for other uses | Motors, sensors and compute are left out, and parts cannot be substituted |
+| New capacity | Makers project recent order growth over a lead time of one year for assembly and two for components, with a yearly growth limit | Capacity never closes |
+| Capital | One random slump by default. `--capital loop` makes funding respond to growth in shipments. | See [results](causal-results.md#what-each-part-adds) |
+| Policy | Tariffs, a possible Section 232 tariff, import bans, purchase subsidies and the year humanoids are certified to work near people | Tariffs on components are left out |
+
+Fixed arms are not held back by supply, because their industry is large and mature. The fixed arms the model reports are those bought for the four task groups. They are not comparable with IFR totals.
+
+**Industrial installations are copied from the baseline.** The causal model does not explain them, so on that series it ties with the trend line and gains no credit.
+
+`compare` changes one part at a time. `--supply-only` keeps costs and supply limits, holds capability at its 2026 level and holds funding constant.
+
 ## Feedback loops
 
 1. **Data:** more robots deployed gives more data, which improves capability and raises demand.
@@ -188,7 +212,8 @@ Humanoids sold for other uses also add to cumulative output, and may add to depl
 ## Rival models
 
 * The trend-line baseline in `src/robotics_forecast/baseline.py`.
-* The causal model without the data loop.
+* The causal model without the data loop (`--off data`).
+* The causal model with costs and supply limits only (`--supply-only`).
 * The full causal model.
 
 All are compared on the two [required outputs](#required-outputs). If the causal model cannot beat the trend line in backtests, use the trend line.
@@ -196,7 +221,6 @@ All are compared on the two [required outputs](#required-outputs). If the causal
 ## Open questions
 
 * Can capability be estimated from published success rates, given the differences between tests?
-* How should specialised robots compete with general ones for the same tasks?
 * Which regional figures exist for China, the US and Europe on the boundaries above?
 * Does Counterpoint count wheeled humanoids, and does the IFR count humanoids as industrial robots?
 
@@ -204,6 +228,6 @@ All are compared on the two [required outputs](#required-outputs). If the causal
 
 1. Agree this diagram. The working definitions are above.
 2. Source the dataset, including component supply, regional figures and wages.
-3. Implement unit economics, then supply, demand and capability.
+3. Implement unit economics, then supply, demand and capability. A first version is done.
 4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis.
 5. Write scenarios and ask for outside criticism.
