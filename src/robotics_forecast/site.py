@@ -206,9 +206,14 @@ def _assumptions(register):
     for group in assumptions.REQUIRED_GROUPS:
         section = register[group]
         for name, entry in section.items():
-            value = entry["value"]
-            if isinstance(value, dict):
-                value = "; ".join(f"{k}: {v}" for k, v in value.items())
+            if "distribution" in entry:
+                spec = entry["distribution"]
+                params = ", ".join(f"{k}={v}" for k, v in spec.items() if k != "type")
+                value = f"{spec['type']}({params})"
+            else:
+                value = entry["value"]
+                if isinstance(value, dict):
+                    value = "; ".join(f"{k}: {v}" for k, v in value.items())
             why = _text(entry["rationale"])
             if entry.get("source"):
                 why += f' <a href="{escape(entry["source"])}">Source for {name}</a>'

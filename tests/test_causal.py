@@ -1,3 +1,4 @@
+import copy
 import csv
 import io
 import json
@@ -241,3 +242,16 @@ def test_cli_formats(capsys):
 def test_cli_reports(capsys, command):
     cli.main([command, "--assumptions", str(REGISTER), "--samples", "200"])
     assert len(capsys.readouterr().out.splitlines()) > 10
+
+
+def test_named_distributions_drive_the_causal_model(register):
+    changed = copy.deepcopy(register)
+    entry = changed["causal"]["mtbi_annual_growth"]
+    del entry["value"]
+    entry["distribution"] = {"type": "normal", "mean": 1.7, "sd": 0.0}
+    entry = changed["humanoid"]["shipped_q4_2026"]
+    entry["distribution"] = {"type": "normal", "mean": 17, "sd": 0.0}
+    causal.check(changed)
+    drawn = causal.draw(changed, 10)
+    assert (drawn["mtbi_annual_growth"] == 1.7).all()
+    assert (drawn["shipments_2026"] == 55).all()

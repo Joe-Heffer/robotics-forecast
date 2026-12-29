@@ -10,11 +10,13 @@ The aim is a causal model, with uncertainty, of the forces that set the pace of 
 
 ```sh
 uv sync
+uv run robotics-forecast validate   # check inputs, sources and references
 uv run robotics-forecast simulate   # baseline quantiles
 uv run robotics-forecast simulate --model causal   # causal model (add --help for options)
 uv run robotics-forecast compare    # switch loops and policies one at a time
 uv run robotics-forecast sensitivity   # rank the uncertain inputs
 uv run robotics-forecast fit        # check the causal model against 2026
+uv run robotics-forecast diff old.yaml assumptions.yaml --model causal   # effect of changed inputs
 uv run robotics-forecast backtest   # errors in past published forecasts
 uv run robotics-forecast score      # Brier scores for resolved predictions
 uv run pytest

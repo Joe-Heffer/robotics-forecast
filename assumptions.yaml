@@ -10,52 +10,91 @@ humanoid:
   shipped_jan_sep_2026:
     value: 38
     status: measured
+    region: global
+    form_factor: humanoid
+    last_verified: 2026-12-29
+    data_ref:
+      file: data/observations.csv
+      series: humanoid_shipments
+      period: "2026-01/2026-09"
+      scale: 0.001
     source: https://www.humanoidsdaily.com/news/counterpoint-q3-2026-humanoid-shipments-agibot-ubtech
     rationale: Counterpoint reports "more than" 38,000, so this is a floor.
   shipped_q4_2026:
-    value: {low: 13, mode: 17, high: 24}
+    distribution: {type: triangular, low: 13, mode: 17, high: 24}
     status: guess
+    region: global
+    form_factor: humanoid
+    last_verified: 2026-12-29
     rationale: Triangular distribution around the third quarter's 16,000.
   median_growth:
     value: {2027: 1.75, 2028: 1.6, 2029: 1.5, 2030: 1.45, 2031: 1.35, 2032: 1.33, 2033: 1.3, 2034: 1.27, 2035: 1.25}
     status: guess
+    region: global
+    form_factor: humanoid
+    last_verified: 2026-12-29
     rationale: Growth slows as the base rises. These values drive the results.
   persistent_log_sd:
     value: 0.16
     status: guess
+    region: global
+    form_factor: humanoid
+    last_verified: 2026-12-29
     rationale: Error in the growth rate shared by every year of a run.
   annual_log_sd:
     value: 0.2
     status: guess
+    region: global
+    form_factor: humanoid
+    last_verified: 2026-12-29
     rationale: Independent year-to-year variation.
   slump:
     value: {probability: 0.45, first_year: 2027, last_year: 2033, log_drop: 0.6}
     status: guess
+    region: global
+    form_factor: humanoid
+    last_verified: 2026-12-29
     rationale: One possible year of weak demand, for example a funding downturn.
 
 industrial:
   installed_2025:
     value: 603.307
     status: measured
+    region: global
+    form_factor: industrial
+    last_verified: 2026-12-29
+    data_ref:
+      file: data/observations.csv
+      series: industrial_installations
+      period: "2025"
+      scale: 0.001
     source: https://ifr.org/img/worldrobotics/Executive_Summary_WR_2026_-_Industrial_Robots.pdf
     rationale: IFR World Robotics 2026.
   growth_2026:
-    value: {median: 1.065, log_sd: 0.045}
+    distribution: {type: lognormal, median: 1.065, log_sd: 0.045}
     status: guess
+    region: global
+    form_factor: industrial
+    last_verified: 2026-12-29
     rationale: Shaded down from the IFR's 9% because its 2022 forecasts ran high.
   growth_after_2026:
     value: {median: 1.045, log_sd: 0.07, persistent_log_sd: 0.02}
     status: guess
+    region: global
+    form_factor: industrial
+    last_verified: 2026-12-29
     rationale: Shaded down from the IFR's 7% a year to 2029, then held to 2035 with no published forecast to check it.
 
 # Causal model. Money is in constant 2026 US dollars. Robots are in thousands.
 # A value can be a number, {p10, p90} (lognormal), {low, mode, high} (triangular),
 # or a mapping by region, robot type, task or component whose entries are any of these.
+# In place of value, distribution takes a named type: normal, lognormal, triangular or beta.
 causal:
   # Starting point, 2026
   v1_share_of_shipments:
     value: {low: 0.12, mode: 0.18, high: 0.24}
     status: estimated
+    last_verified: 2026-12-29
     source: https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-soar-nearly-300-percent-yoy-in-h1-2026
     rationale: Manufacturing (13%) and logistics (5%) in the first half of 2026. The range allows for change in the second half.
   v1_region_split:
@@ -73,6 +112,7 @@ causal:
   prior_stock_ratio:
     value: 0.25
     status: estimated
+    last_verified: 2026-12-29
     source: https://unscarcity.ai/a/humanoid-robots
     rationale: Robots in V1 use before 2026 as a share of 2026 deliveries, from about 16,000 humanoids shipped in 2025.
 
@@ -112,6 +152,7 @@ causal:
   relative_speed_2026:
     value: {low: 0.25, mode: 0.45, high: 0.65}
     status: estimated
+    last_verified: 2026-12-29
     source: https://www.roboticscenter.ai/use-cases/humanoid-warehouse-deployment
     rationale: Secondary sources put humanoid tote picking at 40-60% of human rate and less for unstructured picks. Not independently checked.
   relative_speed_limit:
@@ -161,6 +202,7 @@ causal:
   wage:
     value: {china: 6.5, us: 48.0, europe: 36.0}
     status: estimated
+    last_verified: 2026-12-29
     source: "China: https://www.stats.gov.cn/english/PressRelease//202605/t20260518_1963740.html US: https://www.bls.gov/charts/employer-costs-for-employee-compensation/costs-by-industry.htm Europe: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20250328-1"
     rationale: Loaded US$ an hour. China is 80,739 yuan a year for production staff in 2025, with a guessed 30% on-costs and 2,300 hours. US is between manufacturing ($47.64) and transport and warehousing ($49.70). Europe is EU industry (34 euros in 2024), nudged down for lower-wage countries in the IFR grouping.
   wage_growth:
@@ -194,7 +236,8 @@ causal:
   humanoid_cost_2026:
     value: {p10: 25000, p90: 60000}
     status: estimated
-    source: https://www.grabarobot.com/blog/humanoid-robot-bill-of-materials-cost-2026/
+    last_verified: 2026-12-29
+    source: "Bank of America: https://institute.bankofamerica.com/content/dam/transformation/physical-ai-part-2.pdf Morgan Stanley: https://www.grabarobot.com/blog/humanoid-robot-bill-of-materials-cost-2026/"
     rationale: Production cost of an industrial-grade unit made in China. Spans published parts estimates of about $35,000 (Bank of America, China supply chain) and $55,000 (Morgan Stanley), read from secondary sources.
   mobile_manipulator_cost_2026:
     value: {p10: 25000, p90: 70000}
