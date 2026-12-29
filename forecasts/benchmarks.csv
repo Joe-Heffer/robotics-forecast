@@ -1,0 +1,6 @@
+id,recorded_on,published_on,forecaster,kind,value,implies,evidence,notes
+F04,2026-12-29,2026-09-24,IFR,point,655000,1,https://ifr.org/img/worldrobotics/Executive_Summary_WR_2026_-_Industrial_Robots.pdf,World Robotics 2026 forecast for 2026
+F19,2026-12-29,2026-09-24,IFR,point,806000,1,https://ifr.org/img/worldrobotics/Executive_Summary_WR_2026_-_Industrial_Robots.pdf,World Robotics 2026 forecast for 2029
+F11,2026-12-29,2026-12-14,Goldman Sachs,point,150000,1,https://longbridge.com/en/news/308645739,"Forecast for 2027, from a press summary. The report itself was not seen"
+F11,2026-12-29,2026-12-14,Goldman Sachs expert panel,point,200000,1,https://longbridge.com/en/news/308645739,"Panel’s estimate for 2027, from a press summary. Goldman Sachs reports it but does not adopt it"
+F37,2026-12-29,2026-11-11,Harmonic Drive Systems,point,78000,1,https://finance-frontend-pc-dist.west.edge.storage-yahoo.jp/disclosure/20261111/20261111572884.pdf,"The company’s own forecast in million yen, from its notice to the exchange"

@@ -1,6 +1,6 @@
 # Observations, metrics, model and forecasts for self-driving laboratories
 
-Status: V2 implemented (issue #6), 29 December 2026. Anchor datasets are in [`data/sdl_observations.csv`](../data/sdl_observations.csv) and [`data/sdl_economics.csv`](../data/sdl_economics.csv), the causal submodel is in `src/robotics_forecast/sdl.py` (with optional `HardwareBoost` coupling into `causal.py`), and 15 operational forecasts are logged as F21 to F35 in [`forecasts/predictions.csv`](../forecasts/predictions.csv).
+Status: V2 implemented (issue #6), 29 December 2026. Anchor datasets are in [`data/sdl_observations.csv`](../data/sdl_observations.csv) and [`data/sdl_economics.csv`](../data/sdl_economics.csv), the causal submodel is in `src/robotics_forecast/sdl.py` (with optional `HardwareBoost` coupling into `causal.py`), and the laboratory forecasts are logged as F21 to F29, F48 to F50 and F65 to F70 in [`forecasts/predictions.csv`](../forecasts/predictions.csv).
 
 This plan covers issues [#22](https://github.com/Joe-Heffer/robotics-forecast/issues/22) (dataset), [#24](https://github.com/Joe-Heffer/robotics-forecast/issues/24) (forecasts) and the laboratory part of [#33](https://github.com/Joe-Heffer/robotics-forecast/issues/33) (near-term questions). The laboratory model was built before the V1 decision in [#32](https://github.com/Joe-Heffer/robotics-forecast/issues/32), which is still open. The gate test and coupled results below use the unfitted V1 model, so repeat them if #32 changes it.
 
@@ -125,15 +125,15 @@ Rules for all questions:
 | S02 (F22) | Ginkgo or Novo states that the autonomous laboratory sold to Novo is in use at Waltham, by 31 December 2027 | 0.50 | 2028-03-31 | Ginkgo filings and releases | Sale announced in 2026. Delay and silence are both plausible. |
 | S03 (F23) | Ginkgo announces the sale of an autonomous laboratory to a second drug maker with annual revenue above $10 billion, by 31 December 2027 | 0.50 | 2028-03-31 | Ginkgo filings and releases | One such sale so far |
 | S04 (F24) | Lila Sciences announces a closed funding round of $1 billion or more, by 31 December 2027 | 0.50 | 2028-01-31 | Lila | Talks were reported in June 2026, with no announced close found |
-| S05 (F30) | A paper or preprint first posted in 2027 reports a closed-loop physical campaign of 168 hours or more with no human touch, including restocking | 0.15 | 2028-03-31 | The paper, which must state this | Two of the longest runs above do not establish it |
+| S05 (F48) | A paper or preprint first posted in 2027 reports a closed-loop physical campaign of 168 hours or more with no human touch, including restocking | 0.15 | 2028-03-31 | The paper, which must state this | Two of the longest runs above do not establish it |
 
 ### Medium term (event in 2028 to 2030)
 
 | ID | Question | Probability | Resolves by | Source | Basis |
 |---|---|---|---|---|---|
 | S06 (F25) | As S05, for papers first posted from 2027 to 2029 | 0.45 | 2030-03-31 | As S05 | More systems and more time |
-| S07 (F31) | A paper or preprint first posted from 2027 to 2028 reports both the number of unplanned interventions and the operating hours for an SDL run for 1,000 hours or more | 0.30 | 2029-03-31 | The paper | Tests whether Lab `MTBI` becomes measurable |
-| S08 (F32) | A paper or preprint first posted from 2027 to 2028 reports SDL cost per experiment with labour, equipment and consumables shown separately | 0.55 | 2029-03-31 | The paper | Tests whether cost becomes measurable |
+| S07 (F49) | A paper first posted from 2027 to 2028 reports both the number of unplanned interventions and the operating hours for an SDL run for 1,000 hours or more | 0.30 | 2029-03-31 | The paper | Tests whether Lab `MTBI` becomes measurable |
+| S08 (F50) | A paper first posted from 2027 to 2028 reports SDL cost per experiment with labour, equipment and consumables shown separately | 0.55 | 2029-03-31 | The paper | Tests whether cost becomes measurable |
 | S09 (F26) | A named laboratory customer outside the maker’s group confirms that it pays for a humanoid that handles samples or runs instruments, by 31 December 2028 | 0.40 | 2029-03-31 | The customer | No such case found. Uses the V1 definition of a humanoid, which includes wheeled ones. |
 | S10 (F27) | PNNL states that M2PC is open to outside users, by 31 December 2029 | 0.45 | 2030-03-31 | PNNL | Planned for 2029. Large building projects often run late. |
 | S11 (F28) | Lila Sciences or Periodic Labs enters insolvency, closes, or is sold for less than it raised, by 31 December 2029 | 0.17 | 2030-03-31 | Company or court records | Well funded, with little public evidence of revenue |
@@ -151,38 +151,28 @@ Related questions must not be counted as independent evidence of skill:
 * **Unattended running:** S05 and S06. S05 implies S06, so its probability must never be higher.
 * **Reporting:** S07 and S08
 
-S05, S06, S07 and S08 can only be settled as “no” by a search. The search for all four is fixed as follows:
-
-* **Databases:** PubMed, arXiv and ChemRxiv.
-* **Terms, in title or abstract:** “self-driving laboratory”, “self-driving lab”, “autonomous laboratory”, “autonomous lab”, “autonomous experimentation” or “closed-loop experimentation”, with plurals and unhyphenated forms.
-* **Dates:** first posted within the period in the question.
-* **Reading:** check the full text and supplement of each physical-laboratory result. A qualifying paper found by another route also counts if it is indexed in one of the databases.
+S05, S06, S07 and S08 can only be settled as “no” by a search. The methods are in [`forecasts/questions.csv`](../forecasts/questions.csv).
 
 ## Order of work
 
 | Step | Work | Status |
 |---|---|---|
 | 1 | Agree the definitions above, then update the vision document | Proposed |
-| 2 | Fix a search method (PubMed, arXiv, ChemRxiv), then log S05 (F30), S07 (F31), S08 (F32) and V2 outcome questions F33–F35 | Done (`forecasts/predictions.csv`) |
+| 2 | Fix a search method, then log S05 (F48), S07 (F49), S08 (F50) and V2 outcome questions F68–F70 | Done ([log](../forecasts/README.md)) |
 | 3 | Enter the checked anchors plus Clio, AI-Chemist, Ada and Volk & Abolhasani in `data/sdl_observations.csv` and `data/sdl_economics.csv` with schema tests | Done (`tests/test_datasets.py`) |
 | 4 | Extend to ~15+ systems and sample 50 recent papers for the reporting share | Open |
 | 5 | Implement the four-stage closed-loop shifting-bottleneck SDL submodel (#23) | Done (`src/robotics_forecast/sdl.py`) |
 | 6 | Run the V1 best-case gate test and coupled recursive feedback loop (#24) | Done (results below) |
 
-The prediction log cannot be edited after merging. It has no column for the resolution source. Until [#21](https://github.com/Joe-Heffer/robotics-forecast/issues/21) adds one, name the source in the `question` text and start `reason` with “Judgement”.
-
-## Additional logged forecasts (F30–F35)
+## Additional logged forecasts (F68–F70)
 
 Logged on 29 December 2026 in [`forecasts/predictions.csv`](../forecasts/predictions.csv):
 
 | ID | Question | Probability | Resolves by | Scope / note |
 |---|---|---|---|---|
-| F30 (S05) | Paper/preprint posted in 2027 reports closed-loop physical campaign >=168h with no human touch incl. restocking | 0.15 | 2028-03-31 | Fixed search: PubMed, arXiv, ChemRxiv |
-| F31 (S07) | Paper/preprint posted 2027–2028 reports unplanned intervention count and operating hours for >=1,000h SDL run | 0.30 | 2029-03-31 | Fixed search: PubMed, arXiv, ChemRxiv |
-| F32 (S08) | Paper/preprint posted 2027–2028 reports SDL cost per experiment split into labour, equipment, consumables | 0.55 | 2029-03-31 | Fixed search: PubMed, arXiv, ChemRxiv |
-| F33 | Battery/EV maker states SDL-discovered/optimised electrolyte or cathode entered commercial cell production by 2030-12-31 | 0.25 | 2031-03-31 | Tests lab-to-fab battery delay |
-| F34 | Paper, preprint or company report states a physical chemistry/materials SDL completed >=500 validated E1 exp/week/FTE (incl. support staff), published by 2029-12-31 | 0.35 | 2030-03-31 | Tests leverage North Star metric |
-| F35 | Robotics maker states shipping commercial V1 humanoid/mobile manipulator uses an SDL-identified material by 2032-12-31 | 0.20 | 2033-03-31 | Tests recursive SDL→robotics loop |
+| F68 | Battery/EV maker states SDL-discovered/optimised electrolyte or cathode entered commercial cell production by 2030-12-31 | 0.25 | 2031-03-31 | Tests lab-to-fab battery delay |
+| F69 | Paper, preprint or company report states a physical chemistry/materials SDL completed >=500 validated E1 exp/week/FTE (incl. support staff), published by 2029-12-31 | 0.35 | 2030-03-31 | Tests leverage North Star metric |
+| F70 | Robotics maker states shipping commercial V1 humanoid/mobile manipulator uses an SDL-identified material by 2032-12-31 | 0.20 | 2033-03-31 | Tests recursive SDL→robotics loop |
 
 ## V2 causal submodel results (`20,000` runs)
 

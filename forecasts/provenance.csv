@@ -1,0 +1,92 @@
+id,date,kind,forecaster,version,basis
+F01,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F02,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F03,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F04,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F05,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F06,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F07,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F08,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F09,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F10,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F11,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F12,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F13,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F14,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F15,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F16,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F17,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F18,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F19,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F20,2026-12-29,ai,Claude,not recorded,Judgement and the baseline simulation
+F21,2026-12-29,ai,Claude,not recorded,Judgement
+F22,2026-12-29,ai,Claude,not recorded,Judgement
+F23,2026-12-29,ai,Claude,not recorded,Judgement
+F24,2026-12-29,ai,Claude,not recorded,Judgement
+F25,2026-12-29,ai,Claude,not recorded,Judgement
+F26,2026-12-29,ai,Claude,not recorded,Judgement
+F27,2026-12-29,ai,Claude,not recorded,Judgement
+F28,2026-12-29,ai,Claude,not recorded,Judgement
+F29,2026-12-29,ai,Claude,not recorded,Judgement
+F30,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F31,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F32,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F33,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F34,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F35,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F36,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F37,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F38,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F39,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F40,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F41,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F42,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F43,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F44,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F45,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F46,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F47,2026-12-29,ai,Claude,not recorded,Judgement and a web search on 29 December 2026
+F48,2026-12-29,ai,Claude,not recorded,Judgement
+F49,2026-12-29,ai,Claude,not recorded,Judgement
+F50,2026-12-29,ai,Claude,not recorded,Judgement
+F51,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F52,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F53,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F54,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F55,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F56,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F57,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F58,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F59,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F60,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F61,2026-12-29,ai,Claude,not recorded,Judgement
+F62,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F63,2026-12-29,ai,Claude,not recorded,"Judgement, informed by the simulations"
+F64,2026-12-29,ai,Claude,not recorded,Judgement
+F65,2026-12-29,ai,Claude,not recorded,Judgement
+F66,2026-12-29,ai,Claude,not recorded,Judgement
+F67,2026-12-29,ai,Claude,not recorded,Judgement
+F01-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F02-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F03-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F04-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F11-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F11-supply,2026-12-29,model,Supply-only model,supply aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F11-causal,2026-12-29,model,Causal model,causal aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F12-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F12-supply,2026-12-29,model,Supply-only model,supply aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F12-causal,2026-12-29,model,Causal model,causal aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F13-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F13-supply,2026-12-29,model,Supply-only model,supply aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F13-causal,2026-12-29,model,Causal model,causal aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F14-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F14-supply,2026-12-29,model,Supply-only model,supply aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F14-causal,2026-12-29,model,Causal model,causal aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F19-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F58-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F58-supply,2026-12-29,model,Supply-only model,supply aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F58-causal,2026-12-29,model,Causal model,causal aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F59-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F68,2026-12-29,person,Author of pull request 47,not recorded,Judgement. The pull request does not say whether an AI model was used
+F69,2026-12-29,person,Author of pull request 47,not recorded,Judgement. The pull request does not say whether an AI model was used
+F70,2026-12-29,person,Author of pull request 47,not recorded,Judgement. The pull request does not say whether an AI model was used

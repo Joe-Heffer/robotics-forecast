@@ -5,6 +5,7 @@ import csv
 import json
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -15,11 +16,13 @@ from . import (
     baseline,
     causal,
     diff,
+    forecast_log,
     history,
     reports,
     scoring,
     sdl,
     site,
+    translate,
 )
 
 
@@ -241,22 +244,99 @@ def backtest(path: Path | str) -> None:
         print(f"{label:<20}mean absolute error {error:.1%}")
 
 
-def score(
-    predictions: Path | str = "forecasts/predictions.csv",
-    resolutions: Path | str = "forecasts/resolutions.csv",
-) -> None:
-    scores = scoring.score(
-        scoring.read_csv(predictions),
-        scoring.read_csv(resolutions),
-    )
-    if not scores:
-        print("No predictions have resolved yet.")
+def score(folder: Path | str = "forecasts") -> None:
+    print(reports.score(forecast_log.load(folder)))
+
+
+def coverage(folder: Path | str = "forecasts") -> None:
+    print("Questions by topic and time from first forecast to due date")
+    print(f"\n{'topic':<30}" + "".join(f"{h:>8}" for h in forecast_log.HORIZONS))
+    for topic, cells in forecast_log.coverage(forecast_log.load(folder)).items():
+        print(
+            f"{forecast_log.TOPICS[topic]:<30}"
+            + "".join(f"{len(ids) or '-':>8}" for ids in cells.values())
+        )
+
+
+def propose(args: argparse.Namespace) -> None:
+    """Show each model's answers beside the log. Nothing is written."""
+    log = forecast_log.load(args.forecasts)
+    asked = {row["id"]: row for row in forecast_log.open_questions(log)}
+    rows = [
+        r
+        for r in translate.answers(assumptions.load(args.assumptions), args.samples)
+        if r["id"] in asked
+    ]
+    if args.rows:
+        version = translate.version()
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        day = forecast_log.today().isoformat()
+        direct = [r for r in rows if r["direct"]]
+        for r in direct:
+            q = asked[r["id"]]
+            reason = f"{translate.MODELS[r['model']]}, unadjusted"
+            writer.writerow(
+                (f"{r['id']}-{r['model']}", day, f"{r['probability']:.2f}")
+                + (q["resolves_by"], q["question"], reason)
+            )
+        print()
+        for r in direct:
+            basis = "Share of runs that answer yes, kept between 0.01 and 0.99"
+            writer.writerow(
+                (f"{r['id']}-{r['model']}", day, "model")
+                + (translate.MODELS[r["model"]], f"{r['model']} {version}", basis)
+            )
         return
-    for key, value in scores.items():
-        print(f"{key}: {value:.3f}")
-    print(
-        f"Mean Brier score: {sum(scores.values()) / len(scores):.3f} (n={len(scores)})"
-    )
+    print("Share of runs that answer yes, beside the judged forecast in the log.")
+    print("Related figures are context: the question also needs someone to publish.\n")
+    print(f"{'id':<6}{'model':<10}{'model says':>11}{'logged':>8}  note")
+    for r in rows:
+        logged = float(asked[r["id"]]["probability"])
+        note = "" if r["direct"] else f"Related: {r['note']}"
+        print(f"{r['id']:<6}{r['model']:<10}{r['share']:>11.1%}{logged:>8.0%}  {note}")
+
+
+def check_log(folder: Path | str, base: str | None, since: str | None) -> None:
+    try:
+        found = forecast_log.history_errors(folder, base, since) if base else []
+        found += forecast_log.errors(forecast_log.load(folder))
+    except (OSError, ValueError) as error:
+        found = [str(error)]
+    if found:
+        for message in found:
+            print(f"ERROR: {message}", file=sys.stderr)
+        raise SystemExit(1)
+    print("The forecast log is valid.")
+
+
+def due(args: argparse.Namespace) -> None:
+    log = forecast_log.load(args.forecasts)
+    now = args.today or forecast_log.today()
+    overdue, soon = forecast_log.due(log, now, args.days)
+    print(f"# Forecast log on {now}")
+    for title, rows in (
+        ("Overdue", overdue),
+        (f"Due within {args.days} days", soon),
+    ):
+        print(f"\n## {title}\n")
+        for row in rows:
+            print(f"* {row['id']}, due {row['resolves_by']}: {row['question']}")
+        if not rows:
+            print("None.")
+    answers = translate.answers(assumptions.load(), 10_000)
+    gaps = forecast_log.divergences(log, answers)
+    print(f"\n## A model differs by {forecast_log.MATERIAL_GAP:.0%} or more\n")
+    for row, models in gaps:
+        logged = float(row["probability"])
+        said = ", ".join(
+            f"{translate.MODELS[m['model']].lower()} {m['probability']:.0%}"
+            for m in models
+        )
+        print(f"* {row['id']}: logged {logged:.0%}, {said}. {row['question']}")
+    if not gaps:
+        print("None.")
+    if overdue and args.strict:
+        raise SystemExit(1)
 
 
 def _print_sdl_comparison(title: str, comp: dict) -> None:
@@ -524,18 +604,39 @@ def main(argv: list[str] | None = None) -> None:
                 "--samples", type=_positive, default=10_000, help="Forward runs"
             )
 
-    score_parser = subparsers.add_parser(
-        "score", help="Compute Brier scores for resolved predictions"
+    for name, text in (
+        ("score", "Score resolved questions against models and outside forecasts"),
+        ("coverage", "Count questions by topic and horizon"),
+        ("propose", "Show what the models say about questions in the log"),
+    ):
+        sub = subparsers.add_parser(name, help=text)
+        sub.add_argument("--forecasts", default="forecasts", help="Log folder")
+        if name == "propose":
+            sub.add_argument("--assumptions", default="assumptions.yaml")
+            sub.add_argument("--samples", type=_positive, help="Causal model runs")
+            sub.add_argument(
+                "--rows",
+                action="store_true",
+                help="Print rows for predictions.csv, then for provenance.csv",
+            )
+
+    log_parser = subparsers.add_parser(
+        "check-log", help="Check the forecast log for errors and altered rows"
     )
-    score_parser.add_argument(
-        "--predictions",
-        default="forecasts/predictions.csv",
-        help="Path to predictions CSV",
+    log_parser.add_argument("--forecasts", default="forecasts", help="Log folder")
+    log_parser.add_argument("--base", help="Commit whose rows must be unchanged")
+    log_parser.add_argument(
+        "--since", help="Commit whose date is the earliest allowed for new rows"
     )
-    score_parser.add_argument(
-        "--resolutions",
-        default="forecasts/resolutions.csv",
-        help="Path to resolutions CSV",
+
+    due_parser = subparsers.add_parser(
+        "due", help="List questions to resolve, and forecasts to reconsider"
+    )
+    due_parser.add_argument("--forecasts", default="forecasts", help="Log folder")
+    due_parser.add_argument("--days", type=_positive, default=90)
+    due_parser.add_argument("--today", type=date.fromisoformat, help="YYYY-MM-DD")
+    due_parser.add_argument(
+        "--strict", action="store_true", help="Fail if any question is overdue"
     )
 
     site_parser = subparsers.add_parser("build-site", help="Build the static site")
@@ -622,7 +723,20 @@ def main(argv: list[str] | None = None) -> None:
             run_sdl(args)
         except ValueError as error:
             parser.error(str(error))
+    elif args.command == "check-log":
+        if args.since and not args.base:
+            log_parser.error("--since needs --base")
+        check_log(args.forecasts, args.base, args.since)
+    elif args.command == "due":
+        due(args)
     elif args.command == "build-site":
         print(f"Wrote {site.build('.', args.out, causal_samples=args.samples)}")
+    elif args.command == "propose":
+        try:
+            propose(args)
+        except ValueError as error:
+            parser.error(str(error))
+    elif args.command == "coverage":
+        coverage(args.forecasts)
     else:
-        score(args.predictions, args.resolutions)
+        score(args.forecasts)
