@@ -1,6 +1,6 @@
 # Forecast log
 
-Every CSV file here is append-only. CI rejects any change to an earlier row.
+Every CSV file here is append-only. CI rejects any change to an earlier row. Each push to `main` and a weekly run also compare the files with every earlier version, and fail until any changed row is restored. `uv run robotics-forecast check-log --audit` runs the same comparison.
 
 | File | One row for each | Contents |
 |---|---|---|
@@ -54,7 +54,7 @@ New rows must be dated between the commit your branch started from and today. If
 
 Add a row to `resolutions.csv`.
 
-* `known_on` is the first date on which the public could have known the answer. For a published figure, use the publication date. For an event, use the date it was first reported. If a deadline passed without the event, use the day after the deadline. **Only forecasts made before `known_on` are scored.**
+* `known_on` is the first date on which the public could have known the answer. For a published figure, use the publication date. For an event, use the date it was first reported. If a deadline passed without the event, use the day after the deadline. It cannot be later than the day after `resolves_by`, because `no_evidence` settles any question still open then. **Only forecasts made before `known_on` are scored.**
 * `recorded_on` is today’s date.
 * `outcome` is `1` for yes, `0` for no or `void`.
 * `evidence` is a link to the primary source. If the answer rests on finding nothing, link to a GitHub issue that records the search.

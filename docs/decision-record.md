@@ -103,7 +103,7 @@ These two move by a distance of 0.1 or more. Both shift upwards, and neither is 
 
 * **Forecast log (issue 19).** `robotics-forecast propose` marks the default model for each question. Every model is still logged and scored.
 * **Website.** The headline and chart read the choice from `decision.py`.
-* **Scenarios (issue 25), not yet written.** Use unfitted runs of the full causal model, because they need its paid hours and capability. Take headline shipments from the cost and supply model, and say that the scenario probabilities are untested.
+* **Scenarios (`scenarios/`).** Use unfitted runs of the full causal model, because they need its paid hours and capability. Headline shipments come from the cost and supply model, and scenario probabilities are untested.
 
 ## When to revisit
 

@@ -245,7 +245,7 @@ def test_validate_observations_repo_file():
         by_key[("humanoid_shipments", "2026-01/2026-09", "global")]["status"]
         == "measured"
     )
-    assert by_key[("humanoid_bom_china", "2026", "china")]["status"] == "estimated"
+    assert by_key[("humanoid_bom_china", "2025", "china")]["status"] == "estimated"
 
 
 @pytest.mark.parametrize(

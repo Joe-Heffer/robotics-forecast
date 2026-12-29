@@ -19,7 +19,9 @@ from . import (
     fitting,
     forecast_log,
     history,
+    publish,
     reports,
+    scenarios,
     scoring,
     sdl,
     site,
@@ -51,6 +53,7 @@ def validate(
         folder = Path(assumptions_path).parent / "backtests"
         if (folder / history.HISTORY).exists():
             history.load_forecasts(history.load(folder), folder)
+        scenarios.load_records(Path(assumptions_path).parent)
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
@@ -216,6 +219,29 @@ def sensitivity(
     print(reports.sensitivity(register, samples, top, fmt, by, fixed))
 
 
+def show_scenarios(path: Path | str, samples: int | None, fmt: str) -> None:
+    register = assumptions.load(path)
+    records = scenarios.load_records(Path(path).parent)
+    summary = scenarios.summarise(causal.simulate(register, n=samples), records)
+    print(reports.scenarios(summary, fmt))
+
+
+def run_publish(check: bool) -> None:
+    if not check:
+        print("Wrote " + ", ".join(publish.write()))
+        return
+    stale = publish.outdated()
+    if stale:
+        print(
+            "ERROR: out of date: "
+            + ", ".join(stale)
+            + ". Run `uv run robotics-forecast publish` and commit the result.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    print("Generated pages are up to date.")
+
+
 def backtest(path: Path | str) -> None:
     """Errors in one published forecast."""
     rows = scoring.read_csv(path)
@@ -281,9 +307,12 @@ def propose(args: argparse.Namespace) -> None:
         print(f"{r['id']:<6}{model:<10}{r['share']:>11.1%}{logged:>8.0%}  {note}")
 
 
-def check_log(folder: Path | str, base: str | None, since: str | None) -> None:
+def check_log(
+    folder: Path | str, base: str | None, since: str | None, audit: bool = False
+) -> None:
     try:
         found = forecast_log.history_errors(folder, base, since) if base else []
+        found += forecast_log.audit(folder) if audit else []
         found += forecast_log.errors(forecast_log.load(folder))
     except (OSError, ValueError) as error:
         found = [str(error)]
@@ -599,6 +628,20 @@ def main(argv: list[str] | None = None) -> None:
                 "--samples", type=_positive, default=10_000, help="Forward runs"
             )
 
+    scenario_parser = subparsers.add_parser(
+        "scenarios", help="Show scenario probabilities and what would move them"
+    )
+    scenario_parser.add_argument("--assumptions", default="assumptions.yaml")
+    scenario_parser.add_argument("--samples", type=_positive)
+    scenario_parser.add_argument("--format", choices=reports.FORMATS, default="text")
+
+    publish_parser = subparsers.add_parser(
+        "publish", help="Regenerate scenarios/ and the list of open unknowns"
+    )
+    publish_parser.add_argument(
+        "--check", action="store_true", help="Fail if a page is out of date"
+    )
+
     for name, text in (
         ("score", "Score resolved questions against models and outside forecasts"),
         ("coverage", "Count questions by topic and horizon"),
@@ -622,6 +665,9 @@ def main(argv: list[str] | None = None) -> None:
     log_parser.add_argument("--base", help="Commit whose rows must be unchanged")
     log_parser.add_argument(
         "--since", help="Commit whose date is the earliest allowed for new rows"
+    )
+    log_parser.add_argument(
+        "--audit", action="store_true", help="Also compare with every earlier version"
     )
 
     due_parser = subparsers.add_parser(
@@ -717,6 +763,13 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "tournament":
         register = assumptions.load(args.assumptions)
         print(reports.tournament(register, args.data, args.samples, args.format))
+    elif args.command == "scenarios":
+        try:
+            show_scenarios(args.assumptions, args.samples, args.format)
+        except ValueError as error:
+            parser.error(str(error))
+    elif args.command == "publish":
+        run_publish(args.check)
     elif args.command == "sdl":
         try:
             run_sdl(args)
@@ -725,7 +778,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "check-log":
         if args.since and not args.base:
             log_parser.error("--since needs --base")
-        check_log(args.forecasts, args.base, args.since)
+        check_log(args.forecasts, args.base, args.since, args.audit)
     elif args.command == "due":
         due(args)
     elif args.command == "build-site":

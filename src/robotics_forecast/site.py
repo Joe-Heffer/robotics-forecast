@@ -1,6 +1,10 @@
-"""Build the static site from the repository's data. Works without JavaScript."""
+"""Build the static site from the repository's data.
+
+Everything except the Assumption Explorer works without JavaScript.
+"""
 
 import csv
+import hashlib
 import json
 import math
 import re
@@ -17,7 +21,9 @@ from . import (
     baseline,
     causal,
     decision,
+    explorer,
     rivals,
+    scenarios,
     scoring,
     translate,
 )
@@ -1179,6 +1185,136 @@ policy regime">
     return explorer + table, cases_data
 
 
+def _code(text: str) -> str:
+    """Escape text, and turn `marks` into code."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", escape(text))
+
+
+def _scenarios_block(summary: dict[str, Any]) -> str:
+    """Scenario probabilities, what defines each, and the signpost monitor."""
+    named = scenarios.SCENARIOS
+    groups = summary["scenarios"]
+
+    def median(row: dict[str, Any], key: str, year: int) -> float | None:
+        return row["paths"][key][year][1] if "paths" in row else None
+
+    rows = []
+    for i, s in enumerate(named):
+        ships, hours = (median(groups[i], k, 2035) for k in ("shipments", "paid_hours"))
+        rows.append(
+            (
+                f'<a href="{REPO}/blob/main/scenarios/{s.slug}.md">'
+                f"{escape(s.name)}</a>",
+                f"{summary['prior'][i]:.0%}",
+                f"{summary['current'][i]:.0%}",
+                "—" if ships is None else _num(ships),
+                "—" if hours is None else _fmt_hours_m(hours),
+                _code(s.rule),
+            )
+        )
+    table = _table(
+        "Scenario probabilities, with medians for 2035",
+        ["Scenario", "Start", "Now", "Shipments", "Paid hours", "Rule, in order"],
+        rows,
+        (1, 2, 3, 4),
+    )
+    records = summary["records"]
+    posts = []
+    for row in sorted(summary["signposts"], key=lambda r: (-r["largest"], r["id"])):
+        post, record = row["signpost"], records.get(row["id"])
+        if record:
+            answer = "Yes" if record["outcome"] else "No"
+            status = (
+                f'<a href="{_attr(record["evidence"])}">{answer}</a>, '
+                f"{record['confidence']:.0%} sure"
+            )
+        else:
+            status = "Open"
+        cells = [f"{post.id} · {_code(post.event)}", f"{row['chance']:.0%}", status]
+        for i in range(len(named)):
+            pair = [f"{row[key][i]:.0%}" if row[key] else "—" for key in ("yes", "no")]
+            cells.append(" / ".join(pair))
+        posts.append(tuple(cells))
+    signposts = _table(
+        "Signposts for 2027, and the probabilities if the answer is yes / no",
+        ["Signpost", "Chance", "Status", *(s.name for s in named)],
+        posts,
+        tuple(range(3, 3 + len(named))),
+    )
+    unmodelled = "".join(
+        f"<li><strong>{escape(name)}:</strong> {escape(what)}.</li>"
+        for name, what in scenarios.UNMODELLED
+    )
+    settled = (
+        f"{len(records)} of {len(scenarios.SIGNPOSTS)} signposts have evidence so far."
+        if records
+        else "No signpost has evidence yet, so both probabilities are the same."
+    )
+    return f"""{table}
+      <p>{settled} Signposts at the top of the next table tell us most about which
+      scenario is coming. Those at the bottom barely separate them.</p>
+      <div class="wrap-heads">{signposts}</div>
+      <details><summary>Signposts the model leaves out</summary>
+      <p>Nothing in the model responds to these, so they cannot move the
+      probabilities.</p>
+      <ul class="clean-list">{unmodelled}</ul></details>"""
+
+
+def _explorer_block(register: dict[str, Any]) -> str:
+    """Form for the Assumption Explorer. explorer.js draws the results."""
+    fields = []
+    for c in explorer.CONTROLS:
+        entry = register["causal"][c.name]
+        spec = assumptions.values(register, "causal")[c.name]
+        options = [
+            f'<option value="">{escape(explorer.default_label(c, spec))}</option>'
+        ]
+        options += [
+            f'<option value="{step}">{escape(explorer.show(c, step))}</option>'
+            for step in c.steps
+        ]
+        fields.append(
+            f'<div class="field"><label for="x-{c.name}">{escape(c.label)}</label>'
+            f'<select id="x-{c.name}" name="{c.name}">{"".join(options)}</select>'
+            f'<span class="field-note"><span class="tag {entry["status"]}">'
+            f"{entry['status']}</span> <code>{c.name}</code></span></div>"
+        )
+    regimes = "".join(
+        f'<option value="{_attr(name)}">'
+        f"{escape(name.replace('-', ' ').capitalize())}</option>"
+        for name in register["policy_regimes"]
+    )
+    fields.append(
+        '<div class="field"><label for="x-policy">Trade and policy</label>'
+        '<select id="x-policy" name="policy"><option value="">As assumed</option>'
+        f"{regimes}</select>"
+        '<span class="field-note"><code>policy_regimes</code></span></div>'
+    )
+    fields.append(
+        '<div class="field"><label for="x-lab_feedback">Self-driving laboratories '
+        'improve robot hardware</label><select id="x-lab_feedback" '
+        'name="lab_feedback"><option value="">No</option><option value="on">Yes'
+        '</option></select><span class="field-note"><code>sdl</code>, full causal '
+        "model only</span></div>"
+    )
+    return f"""<p class="no-js">The explorer needs JavaScript. Without it, change
+      <code>assumptions.yaml</code> and run <code>robotics-forecast simulate --model
+      causal</code>. The charts elsewhere on this page show the default results.</p>
+      <form id="explorer-form" class="explorer-card js-only">
+        <div class="field-grid">{"".join(fields)}</div>
+        <div class="explorer-actions">
+          <button type="submit" class="primary">Run the model</button>
+          <button type="reset" class="pill">Back to defaults</button>
+          <a id="x-challenge"
+          href="{REPO}/issues/new?template=challenge-assumption.yml">Challenge an
+          assumption</a>
+        </div>
+        <p id="x-status" class="chart-sub" role="status">Showing the default
+        assumptions. The first run downloads Python, about 9 MB.</p>
+      </form>
+      <div id="explorer-results" class="js-only"></div>"""
+
+
 def _calibration_chart(
     predictions: list[dict[str, str]],
     resolutions: list[dict[str, str]],
@@ -1636,15 +1772,34 @@ def render(
         )
         pred_card_sub = f"{open_count} open · 0 resolved"
 
+    summary = scenarios.summarise(causal_result, scenarios.load_records(root))
+    explorer_payload = {
+        "default": explorer.run(register),
+        "kpis": [[key, label, unit] for key, label, unit, _ in explorer.KPIS],
+        "limits": [[key, label] for key, label, _ in LIMIT_META],
+        "regions": [[key, REGION_LABELS[key]] for key in causal.REGIONS],
+        "types": [[key, TYPE_LABELS[key]] for key in causal.MOBILE],
+        "scenarios": [s.name for s in scenarios.SCENARIOS],
+        "modules": explorer.MODULES,
+        "version": _version(root),
+        "challenge": f"{REPO}/issues/new?template=challenge-assumption.yml",
+    }
     sens_html, sens_payload = _sensitivity_block(sens_rows)
     policy_html, cases_payload = _policy_block(compare_rows, register, n_compare)
     site_data = json.dumps(
-        {"sensitivity": sens_payload, "cases": cases_payload},
+        {
+            "sensitivity": sens_payload,
+            "cases": cases_payload,
+            "explorer": explorer_payload,
+        },
         separators=(",", ":"),
     ).replace("</", "<\\/")
 
     style = (Path(__file__).parent / "site.css").read_text(encoding="utf-8")
-    script = (Path(__file__).parent / "site.js").read_text(encoding="utf-8")
+    script = "\n".join(
+        (Path(__file__).parent / name).read_text(encoding="utf-8")
+        for name in ("site.js", "explorer.js")
+    )
     fonts_url = (
         "https://fonts.googleapis.com/css2?"
         "family=IBM+Plex+Mono:wght@400;500&"
@@ -1693,6 +1848,8 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
         <li><a href="#causal">Causal model</a></li>
         <li><a href="#bottlenecks">Bottlenecks</a></li>
         <li><a href="#policy">Policy</a></li>
+        <li><a href="#scenarios">Scenarios</a></li>
+        <li><a href="#explore">Explore</a></li>
         <li><a href="#predictions">Predictions</a></li>
         <li><a href="#backtest">Backtest</a></li>
         <li><a href="#inputs">Inputs &amp; data</a></li>
@@ -1804,8 +1961,26 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
       {policy_html}
     </section>
 
+    <section id="scenarios">
+      <p class="section-kicker">05 · Scenarios</p>
+      <h2>Which future are we heading for, and how would we know?</h2>
+      <p>Rules sort every causal run into one of four scenarios, so the shares add up
+      to 100%. <strong>They hold only if the causal model is right</strong>, and most
+      of its inputs are guesses. Each signpost can be checked by about June 2028.</p>
+      {_scenarios_block(summary)}
+    </section>
+
+    <section id="explore">
+      <p class="section-kicker">06 · Assumption Explorer</p>
+      <h2>Change an assumption and see what moves</h2>
+      <p>Pick a value for any input and the project’s own Python model runs again in
+      your browser, {explorer.RUNS:,} times. Inputs left alone keep their full range.
+      Nothing you choose is sent anywhere.</p>
+      {_explorer_block(register)}
+    </section>
+
     <section id="predictions">
-      <p class="section-kicker">05 · Track record</p>
+      <p class="section-kicker">07 · Track record</p>
       <h2>Publicly falsifiable predictions</h2>
       <p>{record_text} Claude, an AI model, set the first forecasts on 29 December
       2026 by judgement, with the simulations as a guide for some. Where a model can
@@ -1818,7 +1993,7 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
     </section>
 
     <section id="backtest">
-      <p class="section-kicker">06 · Backtest</p>
+      <p class="section-kicker">08 · Backtest</p>
       <h2>How accurate were past published forecasts?</h2>
       <p>Before trusting a complex model on 2030–2035, it must beat simpler baselines
       on historical forecasts. Here the IFR’s 2022 industrial robot forecast is
@@ -1827,12 +2002,14 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
     </section>
 
     <section id="inputs">
-      <p class="section-kicker">07 · Assumptions &amp; empirical data</p>
+      <p class="section-kicker">09 · Assumptions &amp; empirical data</p>
       <h2>Inputs, provenance and validated datasets</h2>
       <p>Every assumption is labelled <code>measured</code>, <code>estimated</code> or
       <code>guess</code>, and validated in CI alongside six empirical CSV datasets.
-      Anyone can <a href="{REPO}/issues" target="_blank" rel="noopener
-      noreferrer">open an issue or pull request</a> to challenge any entry.</p>
+      Anyone can <a href="{REPO}/blob/main/CONTRIBUTING.md" target="_blank"
+      rel="noopener noreferrer">challenge an entry</a>. The <a
+      href="{REPO}/blob/main/docs/open-unknowns.md" target="_blank" rel="noopener
+      noreferrer">open unknowns</a> are the guesses that matter most.</p>
       <h3>Empirical datasets</h3>
       {_datasets_block(root)}
       <h3>Assumptions register</h3>
@@ -1840,7 +2017,7 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
     </section>
 
     <section id="method">
-      <p class="section-kicker">08 · Method &amp; limits</p>
+      <p class="section-kicker">10 · Method &amp; limits</p>
       <h2>Rival models, known faults and documentation</h2>
       <p>The project maintains a ladder of competing models: a trend-line baseline, a
       supply-and-cost-only model, and the full causal model with feedback loops. Known
@@ -1875,8 +2052,9 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
 <footer>
   <div class="wrap">
     <p><strong>Robotics Forecast</strong> — built automatically from
-    <code>assumptions.yaml</code>, <code>data/</code>, <code>forecasts/</code> and
-    <code>backtests/</code>. Works with or without JavaScript.</p>
+    <code>assumptions.yaml</code>, <code>data/</code>, <code>forecasts/</code>,
+    <code>scenarios/</code> and <code>backtests/</code>. Everything except the
+    explorer works without JavaScript.</p>
     <p class="footer-meta">Latest prediction: {escape(updated)} · Seed
     {register["seed"]} · Baseline {register["samples"]:,} runs · Causal V1
     {n_causal:,} runs · Comparisons {n_compare:,} paired runs · <a href="{REPO}"
@@ -1889,6 +2067,23 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
 <script>{script}</script>
 </body></html>
 """
+
+
+def _browser_files(root: Path) -> dict[str, bytes]:
+    """The model and its inputs, as the browser will load them."""
+    here = Path(__file__).parent
+    files = {f"py/{m}.py": (here / f"{m}.py").read_bytes() for m in explorer.MODULES}
+    files["py/assumptions.yaml"] = (root / "assumptions.yaml").read_bytes()
+    files["explorer-worker.js"] = (here / "explorer-worker.js").read_bytes()
+    return files
+
+
+def _version(root: Path) -> str:
+    """Changes with the files, so that a browser cannot mix old and new copies."""
+    digest = hashlib.sha256()
+    for name, content in sorted(_browser_files(root).items()):
+        digest.update(name.encode() + b"\0" + content)
+    return digest.hexdigest()[:12]
 
 
 def build(
@@ -1904,4 +2099,8 @@ def build(
         render(root, causal_samples=causal_samples, compare_samples=compare_samples),
         encoding="utf-8",
     )
+    for name, content in _browser_files(Path(root)).items():
+        path = target.parent / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(content)
     return target

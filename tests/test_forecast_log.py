@@ -63,6 +63,11 @@ def test_bad_rows_are_rejected(log, file, changes, message):
         ({"outcome": "void"}, None),
         ({"outcome": "yes"}, "1, 0 or void"),
         ({"evidence": "seen on television"}, "https"),
+        ({"evidence": "https://"}, "https"),
+        ({"evidence": "https://example.com/a and others"}, "https"),
+        ({"evidence": "https://[broken"}, "https"),
+        ({"known_on": "2028-01-01", "recorded_on": "2028-02-01"}, None),
+        ({"known_on": "2028-01-02", "recorded_on": "2028-02-01"}, "resolves_by"),
         ({"notes": ""}, "notes is empty"),
         ({"known_on": "2027-02-11"}, "after recorded_on"),
         ({"known_on": "2026-12-29"}, "must be void"),
@@ -165,13 +170,57 @@ def test_new_rows_cannot_be_backdated(repo, day, ok):
     assert history(repo, since=None) == []
 
 
-def test_columns_can_change_while_a_file_has_no_rows(tmp_path, repo):
+def commit_all(folder):
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    git += ["-c", "commit.gpgsign=false", "commit", "-qam", "change"]
+    subprocess.run(git, cwd=folder, check=True)
+
+
+def test_audit_finds_a_change_that_was_already_committed(repo):
+    path = repo / "predictions.csv"
+    original = path.read_bytes()
+    path.write_bytes(original.replace(b"0.96", b"0.06", 1))
+    commit_all(repo)
+    path.write_bytes(path.read_bytes() + b"F01,2027-01-15,0.9,2027-12-31,q,r\n")
+    commit_all(repo)
+    assert forecast_log.history_errors(repo, "HEAD~1") == []
+    found = forecast_log.audit(repo)
+    assert len(found) == 1 and "changed or removed earlier rows" in found[0]
+    path.write_bytes(original)
+    commit_all(repo)
+    assert forecast_log.audit(repo) == []
+
+
+def test_audit_accepts_new_rows_and_sees_uncommitted_changes(repo):
+    path = repo / "predictions.csv"
+    original = path.read_bytes()
+    path.write_bytes(original + b"F01,2027-01-15,0.9,2027-12-31,q,r\n")
+    commit_all(repo)
+    assert forecast_log.audit(repo) == []
+    path.write_bytes(original)
+    assert "working copy" in forecast_log.audit(repo)[0]
+    path.unlink()
+    assert "working copy" in forecast_log.audit(repo)[0]
+
+
+def test_audit_needs_full_history(tmp_path, repo):
+    path = repo / "predictions.csv"
+    path.write_bytes(path.read_bytes() + b"F01,2027-01-15,0.9,2027-12-31,q,r\n")
+    commit_all(repo)
+    clone = tmp_path / "clone"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth=1", f"file://{tmp_path}", str(clone)],
+        check=True,
+    )
+    with pytest.raises(ValueError, match="full history"):
+        forecast_log.audit(clone / "forecasts")
+
+
+def test_columns_can_change_while_a_file_has_no_rows(repo):
     path = repo / "resolutions.csv"
     text = path.read_text(encoding="utf-8")
     path.write_text("id,old\n", encoding="utf-8")
-    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.com"]
-    git += ["-c", "commit.gpgsign=false", "commit", "-qam", "empty"]
-    subprocess.run(git, cwd=tmp_path, check=True)
+    commit_all(repo)
     path.write_text(text, encoding="utf-8")
     assert forecast_log.history_errors(repo, "HEAD") == []
 
@@ -263,6 +312,10 @@ def test_commands(capsys, monkeypatch):
     monkeypatch.chdir(ROOT)
     cli.main(["check-log"])
     assert "valid" in capsys.readouterr().out
+    checked = []
+    monkeypatch.setattr(forecast_log, "audit", lambda f: checked.append(f) or [])
+    cli.main(["check-log", "--audit"])
+    assert checked == ["forecasts"]
     cli.main(["due", "--today", "2027-04-01"])
     assert "* F09, due 2027-03-31" in capsys.readouterr().out
     with pytest.raises(SystemExit):
