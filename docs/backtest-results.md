@@ -5,8 +5,8 @@ Run on 29 December 2026 with seed 42. Reproduce with `robotics-forecast tourname
 ## Main findings
 
 * **The full causal model is still untested.** No past series has interventions, supervision or robot data. It cannot win any comparison here.
-* **Its supply limits help on past volumes, mainly for running totals.** Rung 2 won at 1, 3 and 8 years. At 5 years it cut the error by 30% but won only two of four domains, so no change stays.
-* **On industrial robots, supply limits add almost nothing.** Rung 2 is 0% to 3% better than the trend line. This is the only robot series with a past to test, so it is the most relevant result.
+* **Its supply limits help on past volumes, mainly for running totals.** Rung 2 won at 1, 3 and 8 years. At 5 years it cut the error by 25% but won only two of four domains, so no change stays.
+* **On industrial robots, supply limits add almost nothing.** Rung 2 is 0% to 2% better than the trend line. This is the only robot series with a past to test, so it is the most relevant result.
 * **The trend line overshoots when growth stops.** It was far too high for fuel-cell cars and solar thermal power. For volumes it does not beat no change by the required 10% at any horizon.
 * **Intervals are too narrow.** At 5 years, the trend line’s 80% interval held the outcome in 12% of solar capacity forecasts and 27% for solar thermal power, against 93% for industrial robots.
 
@@ -59,34 +59,34 @@ Median humanoid shipments, in thousands. Distance from the trend line runs from 
 |---|---|---|---|---|
 | No change | 56 | 56 | 56 | 0.85 |
 | Trend line | 96 | 292 | 968 | 0 |
-| Cost and supply | 88 | 241 | 768 | 0.26 |
-| Full causal | 86 | 233 | 857 | 0.28 |
+| Cost and supply | 89 | 254 | 846 | 0.22 |
+| Full causal | 87 | 244 | 967 | 0.24 |
 
-Supply limits explain most of the gap. Removing them raises the 2030 median from 233 to 337. AI progress matters only by 2035 (768 to 915), and the data loop adds almost nothing. These runs show disagreement. They say nothing about which model is right.
+Supply limits explain most of the gap. Removing them raises the 2030 median from 244 to 332. AI progress matters only by 2035 (846 to 1,028), and the data loop adds almost nothing. These runs show disagreement. They say nothing about which model is right.
 
 ## Which inputs to research first
 
-The table shows the share of variance that would go if each input were known, averaged over humanoid shipments, paid robot-hours, US cost per useful hour and `MTBI`. These are all guesses.
+The table shows the share of variance that would go if each input were known, averaged over humanoid shipments, paid robot-hours, US cost per useful hour and `MTBI`. These are all guesses or estimates.
 
 | Rank | 2027 | 2030 | 2035 |
 |---|---|---|---|
-| 1 | `mtbi_2026` (46%) | `mtbi_2026` (20%) | `mtbi_annual_growth` (16%) |
+| 1 | `mtbi_2026` (45%) | `mtbi_2026` (20%) | `mtbi_annual_growth` (16%) |
 | 2 | `annual_log_sd` (9%) | `mtbi_annual_growth` (17%) | `mtbi_ceiling` (13%) |
-| 3 | `monitoring_half_mtbi` (7%) | `other_use_growth` (8%) | `other_use_growth` (9%) |
-| 4 | `other_use_growth` (6%) | `monitoring_half_mtbi` (8%) | `component_growth_limit` (6%) |
-| 5 | `scheduled_hours` (4%) | `annual_log_sd` (4%) | `mtbi_2026` (4%) |
-| 6 | `mtbi_annual_growth` (3%) | `mtbi_ceiling` (4%) | `integration_cost` (4%) |
-| 7 | `intervention_minutes` (2%) | `scheduled_hours` (3%) | `adoption_external` (4%) |
-| 8 | `humanoid.slump` (2%) | `adoption_external` (3%) | `scheduled_hours` (3%) |
-| 9 | `paid_share_2026` (2%) | `integration_cost` (2%) | `monitoring_half_mtbi` (3%) |
-| 10 | `mobile_manipulators_2026` (1%) | `component_growth_limit` (2%) | `annual_log_sd` (3%) |
+| 3 | `monitoring_half_mtbi` (7%) | `other_use_growth` (9%) | `other_use_growth` (11%) |
+| 4 | `other_use_growth` (6%) | `monitoring_half_mtbi` (8%) | `integration_cost` (4%) |
+| 5 | `scheduled_hours` (5%) | `annual_log_sd` (4%) | `mtbi_2026` (4%) |
+| 6 | `mtbi_annual_growth` (3%) | `mtbi_ceiling` (4%) | `adoption_external` (4%) |
+| 7 | `paid_share_2026` (2%) | `scheduled_hours` (3%) | `scheduled_hours` (4%) |
+| 8 | `intervention_minutes` (2%) | `adoption_external` (2%) | `annual_log_sd` (4%) |
+| 9 | `humanoid.slump` (2%) | `integration_cost` (2%) | `component_growth_limit` (3%) |
+| 10 | `mobile_manipulators_2026` (1%) | `humanoid_cost_2026` (2%) | `monitoring_half_mtbi` (3%) |
 
 1. **Reliability (issue 10)** leads in every year. Logs of interventions and hours from working sites would help most.
-2. **Shipments by use (issue 8)** come next. Growth outside factories and warehouses drives about 30% of the variance in 2035 shipments, and the data are fairly easy to get.
-3. **Growth of parts makers (issue 13)** drives 20% of the variance in 2035 shipments.
+2. **Shipments by use (issue 8)** come next. Growth outside factories and warehouses drives about 36% of the variance in 2035 shipments, and the data are fairly easy to get.
+3. **Growth of parts makers (issue 13)** drives 11% of the variance in 2035 shipments.
 
 For shipments alone, use `sensitivity --by shipments`. Reliability hardly matters there, because most humanoids go to other uses.
 
-**Fixed inputs** have no range, so they cannot appear above. Moving each from 10% below to 10% above shows one that matters a great deal: `other_use_growth_decay` changes the 2035 shipment median by 67%. It should be given a range.
+**Fixed inputs** have no range, so they cannot appear above. Moving each from 10% below to 10% above shows one that matters a great deal: `other_use_growth_decay` changes the 2035 shipment median by 87%. It should be given a range.
 
 Rankings depend on the range given to each guess. The `feasibility` ratings in the report are rough judgements.

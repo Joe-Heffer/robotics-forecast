@@ -61,6 +61,8 @@ def crps(sample: np.ndarray, actual: float) -> float:
     """
     x = np.sort(np.asarray(sample, dtype=float))
     n = len(x)
+    if n == 0:
+        raise ValueError("sample must not be empty")
     spread = np.sum((2 * np.arange(1, n + 1) - n - 1) * x) / n**2
     return float(np.mean(np.abs(x - actual)) - spread)
 

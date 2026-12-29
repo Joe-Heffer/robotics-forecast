@@ -129,8 +129,9 @@ def load_forecasts(
             raise ValueError(f"{label}: unit differs from {HISTORY}")
         if not int(row["last_known_year"]) < made <= year:
             raise ValueError(f"{label}: need last_known_year < made_in <= year")
-        if min(float(row["forecast"]), float(row["last_known"])) <= 0:
-            raise ValueError(f"{label}: figures must be positive")
+        forecast, last_known = float(row["forecast"]), float(row["last_known"])
+        if not (0 < forecast < float("inf") and 0 < last_known < float("inf")):
+            raise ValueError(f"{label}: figures must be positive and finite")
         identity = key, row["forecaster"], made, year
         if identity in seen:
             raise ValueError(f"{label}: duplicate forecast")
@@ -143,8 +144,8 @@ def load_forecasts(
                 "made_in": made,
                 "year": year,
                 "last_known_year": int(row["last_known_year"]),
-                "forecast": float(row["forecast"]),
-                "last_known": float(row["last_known"]),
+                "forecast": forecast,
+                "last_known": last_known,
                 "actual": actual,
             }
         )

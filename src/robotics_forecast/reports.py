@@ -201,7 +201,7 @@ def tournament(
             "Skill over trend line": _of("skill", _percent),
             "Beats trend line": lambda r: (
                 "-"
-                if r["model"] == rivals.TREND
+                if r["model"] == rivals.TREND or r["skill"] is None
                 else "yes"
                 if r["skill"] >= rivals.MIN_GAIN
                 else "no"

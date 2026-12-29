@@ -108,6 +108,17 @@ def test_validate_checks_the_backtest_data(tmp_path, capsys):
     assert "no outcome for 2031" in capsys.readouterr().err
 
 
+def test_bad_forecast_figures_rejected(tmp_path, series):
+    rows = scoring.read_csv(ROOT / "backtests/forecasts.csv")
+    rows[0]["forecast"] = "nan"
+    with open(tmp_path / "forecasts.csv", "w", newline="") as file:
+        writer = csv.DictWriter(file, list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    with pytest.raises(ValueError, match="positive and finite"):
+        history.load_forecasts(series, tmp_path)
+
+
 # --- Scores ---
 
 
@@ -117,6 +128,8 @@ def test_crps():
     # Known value for a standard normal forecast of zero.
     draws = np.random.default_rng(0).normal(size=200_000)
     assert scoring.crps(draws, 0.0) == pytest.approx(0.2337, abs=0.002)
+    with pytest.raises(ValueError, match="empty"):
+        scoring.crps(np.array([]), 0.0)
 
 
 def test_pinball_and_coverage():
