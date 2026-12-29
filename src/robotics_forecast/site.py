@@ -137,6 +137,11 @@ LOOP_CASES = [
         "Turns off Wright’s law learning; unit cost stays at 2026 levels.",
     ),
     (
+        "cost time trend",
+        "Cost time trend",
+        "Credits part of past cost falls to time instead of output.",
+    ),
+    (
         "supply only",
         "Supply only",
         "Costs and supply limits only; capability held at 2026.",
@@ -213,6 +218,11 @@ DATASETS = [
         "capability_benchmarks.csv",
         "Lab evals, pilots and 2022–2026 MTBI/intervention anchors",
         "docs/capability-benchmarks.md",
+    ),
+    (
+        "interventions.csv",
+        "Robot hours and interventions by site, with who counted them",
+        "docs/pooled-mtbi.md",
     ),
 ]
 

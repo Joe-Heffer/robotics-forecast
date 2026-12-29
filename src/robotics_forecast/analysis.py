@@ -158,6 +158,7 @@ def compare(register: dict[str, Any], n: int | None = None) -> list[Row]:
         ("default", Loops(), None),
         ("no data loop", Loops(data=False), None),
         ("no cost loop", Loops(cost=False), None),
+        ("cost time trend", Loops(time_trend=True), None),
         ("no slump", Loops(capital="off"), None),
         ("capital loop", Loops(capital="loop"), None),
         ("no supply limits", Loops(supply_limits=False), None),
@@ -182,6 +183,7 @@ def compare(register: dict[str, Any], n: int | None = None) -> list[Row]:
             "case": label,
             "shipments_2030": float(np.median(kept["ships"][:, 4])),
             "shipments_2035": float(np.median(kept["ships"][:, -1])),
+            "paid_hours_2030": float(np.median(kept["hours"][:, 4])),
             "paid_hours_2035": float(np.median(kept["hours"][:, -1])),
             "distance_shipments": max(
                 distance(kept["ships"][:, y], base["ships"][:, y]) for y in (4, -1)
@@ -274,6 +276,8 @@ def _uncertain(register: dict[str, Any], result: causal.Result):
         yield "annual_log_sd", status, np.cumsum(noise, axis=1)
     for name, value in result.inputs.items():
         if not isinstance(value, np.ndarray) or value.ndim != 1:
+            continue
+        if name in causal.TIME_TREND_INPUTS and not result.loops.time_trend:
             continue
         section, root = OTHER_DRAWS.get(name, ("causal", name.split(".")[0]))
         if root not in register[section]:

@@ -166,3 +166,15 @@ def test_each_question_has_one_default_model():
     chosen = {k: translate.default_model(q) for k, q in translate.QUERIES.items()}
     assert chosen["F13"] == chosen["F62"] == "supply"
     assert chosen["F04"] == "baseline" and chosen["F51"] == "causal"
+
+
+def test_implied_growth_with_a_time_trend(register):
+    """Turning the trend on moves some of the 2025 cost fall from output to time."""
+    run = causal.simulate(register, causal.Loops(time_trend=True, cost=False), 200)
+    p = run.inputs
+    _, trend = causal.cost_curve(p, run.loops)
+    floor = p["cost_floor_share"]
+    cost_2025 = floor + (1 - floor) * np.exp(trend)
+    want = p["other_use_growth"] / p["other_use_growth_decay"]
+    want = want + p["other_use_price_elasticity"] * np.log(cost_2025)
+    np.testing.assert_allclose(fitting.implied_growth(run, 16), want)

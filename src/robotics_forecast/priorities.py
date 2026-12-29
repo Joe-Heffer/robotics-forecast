@@ -48,6 +48,12 @@ LEADS = {
         _ECONOMICS, "medium", "Adoption curves of earlier warehouse robots"
     ),
     "learning_rate": Lead(_SUPPLY_MODEL, "medium", "Unit prices against output"),
+    "cost_trend_share": Lead(
+        _SUPPLY_MODEL, "medium", "Costs over periods when output did not grow steadily"
+    ),
+    "cost_trend_reference_growth": Lead(
+        _SUPPLY_MODEL, "high", "Cumulative output behind published learning rates"
+    ),
     "cost_floor_share": Lead(_SUPPLY, "medium", "Material content of the parts list"),
     "assembly_capacity_2026": Lead(_SUPPLY, "high", "Announced plant capacity"),
     "assembly_growth_limit": Lead(_SUPPLY_MODEL, "medium", "Past plant build times"),
