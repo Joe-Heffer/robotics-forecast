@@ -38,6 +38,269 @@ DEFAULT_STALE_DAYS = 180
 
 REQUIRED_GROUPS = ("humanoid", "industrial")
 
+DEPLOY_FORM_FACTORS = FORM_FACTORS | {"amr"}
+DEPLOYMENT_TIERS = {
+    "production_installed",
+    "all_shipments",
+    "v1_manufacturing_logistics",
+    "paid_production_v1",
+    "pilot_demo_other",
+}
+CAPACITY_TYPES = {"shared", "dedicated"}
+RECORD_TYPES = {
+    "lab_benchmark",
+    "real_world_eval",
+    "deployment_report",
+    "historical_anchor",
+}
+MEASURED_BY = {"vendor", "academic", "independent", "model_estimate"}
+YES_NO = {"yes", "no"}
+
+DATASET_SCHEMAS: dict[str, dict[str, Any]] = {
+    "labor_market.csv": {
+        "columns": (
+            "metric",
+            "region",
+            "sector",
+            "task_cluster",
+            "value",
+            "low",
+            "high",
+            "unit",
+            "period",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "physical_requirements",
+            "note",
+            "source",
+        ),
+        "required": (
+            "metric",
+            "region",
+            "sector",
+            "task_cluster",
+            "value",
+            "unit",
+            "period",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "source",
+        ),
+        "numeric": ("value", "low", "high"),
+        "signed_numeric": (),
+        "bounds": (("value", "low", "high"),),
+        "enums": {
+            "region": REGIONS,
+            "status": STATUSES,
+            "source_type": SOURCE_TYPES,
+        },
+    },
+    "deployments.csv": {
+        "columns": (
+            "series",
+            "form_factor",
+            "deployment_tier",
+            "region",
+            "period",
+            "value",
+            "low",
+            "high",
+            "unit",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "note",
+            "source",
+        ),
+        "required": (
+            "series",
+            "form_factor",
+            "deployment_tier",
+            "region",
+            "period",
+            "value",
+            "unit",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "source",
+        ),
+        "numeric": ("value", "low", "high"),
+        "signed_numeric": (),
+        "bounds": (("value", "low", "high"),),
+        "enums": {
+            "form_factor": DEPLOY_FORM_FACTORS,
+            "deployment_tier": DEPLOYMENT_TIERS,
+            "region": REGIONS,
+            "status": STATUSES,
+            "source_type": SOURCE_TYPES,
+        },
+    },
+    "component_bom.csv": {
+        "columns": (
+            "component",
+            "form_factor",
+            "units_per_robot",
+            "unit_cost_usd",
+            "low_usd",
+            "high_usd",
+            "bom_share_pct",
+            "learning_rate_pct",
+            "learning_rate_low",
+            "learning_rate_high",
+            "substitute_component",
+            "substitution_cost_penalty_pct",
+            "period",
+            "region",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "note",
+            "source",
+        ),
+        "required": (
+            "component",
+            "form_factor",
+            "units_per_robot",
+            "unit_cost_usd",
+            "period",
+            "region",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "source",
+        ),
+        "numeric": (
+            "units_per_robot",
+            "unit_cost_usd",
+            "low_usd",
+            "high_usd",
+            "bom_share_pct",
+            "learning_rate_pct",
+            "learning_rate_low",
+            "learning_rate_high",
+            "substitution_cost_penalty_pct",
+        ),
+        "signed_numeric": ("substitution_cost_penalty_pct",),
+        "bounds": (
+            ("unit_cost_usd", "low_usd", "high_usd"),
+            ("learning_rate_pct", "learning_rate_low", "learning_rate_high"),
+        ),
+        "enums": {
+            "form_factor": FORM_FACTORS,
+            "region": REGIONS,
+            "status": STATUSES,
+            "source_type": SOURCE_TYPES,
+        },
+    },
+    "supply_chain_capacity.csv": {
+        "columns": (
+            "component",
+            "region",
+            "capacity_type",
+            "annual_component_capacity",
+            "humanoid_equiv_ceiling",
+            "low_ceiling",
+            "high_ceiling",
+            "china_share_pct",
+            "japan_share_pct",
+            "us_europe_share_pct",
+            "lead_time_months_china",
+            "lead_time_months_west",
+            "annual_expansion_rate_pct",
+            "capex_per_unit_capacity_usd",
+            "period",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "substitution_note",
+            "source",
+        ),
+        "required": (
+            "component",
+            "region",
+            "capacity_type",
+            "annual_component_capacity",
+            "humanoid_equiv_ceiling",
+            "period",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "source",
+        ),
+        "numeric": (
+            "annual_component_capacity",
+            "humanoid_equiv_ceiling",
+            "low_ceiling",
+            "high_ceiling",
+            "china_share_pct",
+            "japan_share_pct",
+            "us_europe_share_pct",
+            "lead_time_months_china",
+            "lead_time_months_west",
+            "annual_expansion_rate_pct",
+            "capex_per_unit_capacity_usd",
+        ),
+        "signed_numeric": (),
+        "bounds": (("humanoid_equiv_ceiling", "low_ceiling", "high_ceiling"),),
+        "enums": {
+            "region": REGIONS,
+            "capacity_type": CAPACITY_TYPES,
+            "status": STATUSES,
+            "source_type": SOURCE_TYPES,
+        },
+    },
+    "capability_benchmarks.csv": {
+        "columns": (
+            "record_type",
+            "system_or_model",
+            "benchmark_or_site",
+            "task_cluster",
+            "metric",
+            "value",
+            "low",
+            "high",
+            "unit",
+            "period",
+            "measured_by",
+            "independently_verified",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "note",
+            "source",
+        ),
+        "required": (
+            "record_type",
+            "system_or_model",
+            "benchmark_or_site",
+            "task_cluster",
+            "metric",
+            "value",
+            "unit",
+            "period",
+            "measured_by",
+            "independently_verified",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "source",
+        ),
+        "numeric": ("value", "low", "high"),
+        "signed_numeric": (),
+        "bounds": (("value", "low", "high"),),
+        "enums": {
+            "record_type": RECORD_TYPES,
+            "measured_by": MEASURED_BY,
+            "independently_verified": YES_NO,
+            "status": STATUSES,
+            "source_type": SOURCE_TYPES,
+        },
+    },
+}
+
 
 def _is_number(value: Any) -> bool:
     return (
@@ -327,6 +590,74 @@ def validate_observations(
     return rows
 
 
+def validate_dataset(
+    path: Path | str, schema_name: str | None = None
+) -> list[dict[str, str]]:
+    """Validate an empirical dataset CSV against ``DATASET_SCHEMAS``."""
+    csv_path = Path(path)
+    name = schema_name or csv_path.name
+    if name not in DATASET_SCHEMAS:
+        raise ValueError(f"unknown dataset schema: {name!r}")
+    if not csv_path.is_file():
+        raise ValueError(f"dataset file not found: {csv_path}")
+    schema = DATASET_SCHEMAS[name]
+    with csv_path.open(encoding="utf-8", newline="") as handle:
+        reader = csv.DictReader(handle)
+        fieldnames = reader.fieldnames or []
+        missing = [col for col in schema["columns"] if col not in fieldnames]
+        if missing:
+            raise ValueError(
+                f"{csv_path}: missing required columns: {', '.join(missing)}"
+            )
+        rows = list(reader)
+    signed = set(schema["signed_numeric"])
+    for idx, row in enumerate(rows, start=1):
+        prefix = f"{csv_path} row {idx}"
+        for col in schema["required"]:
+            if not (row.get(col) or "").strip():
+                raise ValueError(f"{prefix}: {col} is required")
+        for col, allowed in schema["enums"].items():
+            val = row.get(col)
+            if val not in allowed:
+                raise ValueError(f"{prefix}: {col} must be one of {sorted(allowed)}")
+        _parse_iso_date(row.get("retrieved_on"), f"{prefix}.retrieved_on")
+        if not _cites_url(row.get("source")):
+            raise ValueError(f"{prefix}: source must be an http(s) URL")
+        parsed: dict[str, float] = {}
+        for col in schema["numeric"]:
+            raw = (row.get(col) or "").strip()
+            if not raw:
+                continue
+            try:
+                num = float(raw)
+            except ValueError as exc:
+                raise ValueError(f"{prefix}: {col} must be numeric") from exc
+            if not math.isfinite(num):
+                raise ValueError(f"{prefix}: {col} must be finite")
+            if col not in signed and num < 0:
+                raise ValueError(f"{prefix}: {col} must be >= 0")
+            parsed[col] = num
+        for val_col, low_col, high_col in schema["bounds"]:
+            low = parsed.get(low_col)
+            val = parsed.get(val_col)
+            high = parsed.get(high_col)
+            if low is not None and high is not None and low > high:
+                raise ValueError(f"{prefix}: {low_col} ({low}) > {high_col} ({high})")
+            if low is not None and val is not None and val < low:
+                raise ValueError(f"{prefix}: {val_col} ({val}) < {low_col} ({low})")
+            if high is not None and val is not None and val > high:
+                raise ValueError(f"{prefix}: {val_col} ({val}) > {high_col} ({high})")
+    return rows
+
+
+def validate_all_datasets(
+    data_dir: Path | str = "data",
+) -> dict[str, list[dict[str, str]]]:
+    """Validate every registered empirical dataset CSV inside ``data_dir``."""
+    base = Path(data_dir)
+    return {name: validate_dataset(base / name, name) for name in DATASET_SCHEMAS}
+
+
 def _read_csv_cached(
     path: Path, cache: dict[Path, list[dict[str, str]]]
 ) -> list[dict[str, str]]:
@@ -346,7 +677,7 @@ def validate(
     stale_days: int = DEFAULT_STALE_DAYS,
     today: date | None = None,
 ) -> list[str]:
-    """Validate assumptions, observations, and cross-file references.
+    """Validate assumptions, observations, datasets, and cross-file references.
 
     Returns a list of non-fatal warning strings for stale ``measured`` inputs.
     """
@@ -359,6 +690,10 @@ def validate(
         else base_dir / "data" / "observations.csv"
     )
     validate_observations(obs_path)
+    for name in DATASET_SCHEMAS:
+        dataset_path = obs_path.parent / name
+        if dataset_path.is_file():
+            validate_dataset(dataset_path, name)
 
     ref_today = today if today is not None else date.today()
     csv_cache: dict[Path, list[dict[str, str]]] = {}

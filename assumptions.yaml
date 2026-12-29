@@ -17,8 +17,9 @@ humanoid:
       file: data/observations.csv
       series: humanoid_shipments
       period: "2026-01/2026-09"
+      region: global
       scale: 0.001
-    source: https://www.humanoidsdaily.com/news/counterpoint-q3-2026-humanoid-shipments-agibot-ubtech
+    source: https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-top-16000-units-in-q3-2026-as-service
     rationale: Counterpoint reports "more than" 38,000, so this is a floor.
   shipped_q4_2026:
     distribution: {type: triangular, low: 13, mode: 17, high: 24}
@@ -67,6 +68,7 @@ industrial:
       file: data/observations.csv
       series: industrial_installations
       period: "2025"
+      region: global
       scale: 0.001
     source: https://ifr.org/img/worldrobotics/Executive_Summary_WR_2026_-_Industrial_Robots.pdf
     rationale: IFR World Robotics 2026.
@@ -95,8 +97,13 @@ causal:
     value: {low: 0.12, mode: 0.18, high: 0.24}
     status: estimated
     last_verified: 2026-12-29
+    data_ref:
+      file: data/observations.csv
+      series: humanoid_v1_share
+      period: "2026-H1"
+      region: global
     source: https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-soar-nearly-300-percent-yoy-in-h1-2026
-    rationale: Manufacturing (13%) and logistics (5%) in the first half of 2026. The range allows for change in the second half.
+    rationale: Manufacturing (13%) and logistics (5%) in the first half of 2026. The range allows for change in the second half. See data/deployments.csv.
   v1_region_split:
     value: {china: 0.75, us: 0.1, europe: 0.05}
     status: guess
@@ -104,23 +111,25 @@ causal:
   mobile_manipulators_2026:
     value: {p10: 1.0, p90: 5.0}
     status: guess
-    rationale: Deliveries for V1 uses in the three regions. No count on the V1 definition was found.
+    rationale: Deliveries for V1 uses in the three regions. No count on the V1 definition was found; IFR splits arm and mobile platform. See data/deployments.csv.
   paid_share_2026:
     value: {low: 0.1, mode: 0.3, high: 0.6}
     status: guess
-    rationale: Many units in factories are trials or belong to the maker's own group.
+    last_verified: 2026-12-29
+    rationale: No vendor publishes an audited split between paid commercial production and internal/subsidized trials. See data/deployments.csv.
   prior_stock_ratio:
     value: 0.25
     status: estimated
     last_verified: 2026-12-29
     source: https://unscarcity.ai/a/humanoid-robots
-    rationale: Robots in V1 use before 2026 as a share of 2026 deliveries, from about 16,000 humanoids shipped in 2025.
+    rationale: Robots in V1 use before 2026 as a share of 2026 deliveries, derived from about 16,000 humanoids shipped in 2025 (see data/observations.csv humanoid_shipments 2025 and data/deployments.csv).
 
   # Capability
   mtbi_2026:
     value: {p10: 0.5, p90: 8.0}
     status: guess
-    rationale: Hours, for a humanoid handling totes. Vendors do not publish intervention counts, so this spans hand-held trials and one intervention a shift.
+    last_verified: 2026-12-29
+    rationale: Hours, for a humanoid handling totes. No audited MTBI series exists and vendor runs face selection bias; wide prior spans hand-held trials to one intervention per shift. See docs/capability-benchmarks.md and data/capability_benchmarks.csv.
   mtbi_task_factor:
     value: {tote_handling: 1.0, palletising: 1.0, machine_tending: 0.7, kitting_assembly: 0.25}
     status: guess
@@ -136,7 +145,8 @@ causal:
   mtbi_annual_growth:
     value: {p10: 1.2, p90: 2.4}
     status: guess
-    rationale: Yearly multiple from compute, algorithms and simulation together. Published evidence does not separate them.
+    last_verified: 2026-12-29
+    rationale: Yearly multiple from compute, algorithms and simulation together. Lab Physical Task Horizon jumped rapidly in 2025-2026 (pi0.5 8s to pi1 ~7 min) but cannot be mapped reliably to shift MTBI. See docs/capability-benchmarks.md.
   data_exponent:
     value: {low: 0.0, mode: 0.1, high: 0.5}
     status: guess
@@ -144,17 +154,18 @@ causal:
   mtbi_ceiling:
     value: {p10: 30, p90: 5000}
     status: guess
-    rationale: Hours. A low draw gives a reliability plateau, a high draw does not bind by 2035.
+    last_verified: 2026-12-29
+    rationale: Hours. No empirical basis exists for long-run reliability plateaus; a low draw gives a plateau while a high draw does not bind by 2035. See docs/capability-benchmarks.md.
   other_use_data_weight:
     value: 0.1
     status: guess
     rationale: Value of an hour of robot use outside factories and warehouses relative to one inside.
   relative_speed_2026:
-    value: {low: 0.25, mode: 0.45, high: 0.65}
+    value: {low: 0.20, mode: 0.40, high: 0.60}
     status: estimated
     last_verified: 2026-12-29
-    source: https://www.roboticscenter.ai/use-cases/humanoid-warehouse-deployment
-    rationale: Secondary sources put humanoid tote picking at 40-60% of human rate and less for unstructured picks. Not independently checked.
+    source: https://epoch.ai/publications/where-autonomy-works-evaluating-robot-capabilities-in-2026
+    rationale: Epoch AI (Feb 2026) finds autonomous manipulation is typically 0.10-0.33x human speed (~0.25x on Figure's 1-hr uncut package-sorting demo), while warehouse tote-picking trade syntheses report 0.40-0.60x. See data/capability_benchmarks.csv.
   relative_speed_limit:
     value: {low: 0.7, mode: 1.0, high: 1.4}
     status: guess
@@ -175,8 +186,10 @@ causal:
   # Use and supervision
   scheduled_hours:
     value: {low: 40, mode: 80, high: 140}
-    status: guess
-    rationale: Hours a week, from one shift to nearly continuous.
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://reemanbot.com/posts/warehouse-automation-roi-calculator-formulas-and-industry-benchmarks
+    rationale: Hours a week, spanning 1-shift (40h), 2-shift mode (80h), and 3-shift/nearly continuous (120-144h). See data/labor_market.csv.
   availability:
     value: 0.88
     status: guess
@@ -192,19 +205,22 @@ causal:
   monitoring_half_mtbi:
     value: {p10: 0.3, p90: 5.0}
     status: guess
-    rationale: MTBI in hours at which one person can watch two robots. Monitoring falls as MTBI rises beyond it.
+    last_verified: 2026-12-29
+    rationale: MTBI in hours at which one person can watch two robots. No published supervision-ratio series exists, so this wide prior remains. See docs/capability-benchmarks.md.
   supervisor_wage_factor:
-    value: 1.3
-    status: guess
-    rationale: Technicians cost more than the workers replaced.
+    value: 1.35
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://www.bls.gov/news.release/ecec.t04.htm
+    rationale: BLS ECEC Table 4 (Sept 2026) manufacturing installation/maintenance/repair total compensation ($52.33/hr) divided by production and material moving ($38.66/hr) = 1.353. See data/labor_market.csv.
 
   # Labour and the work available
   wage:
-    value: {china: 6.5, us: 48.0, europe: 36.0}
+    value: {china: 6.4, us: 41.5, europe: 35.0}
     status: estimated
     last_verified: 2026-12-29
-    source: "China: https://www.stats.gov.cn/english/PressRelease//202605/t20260518_1963740.html US: https://www.bls.gov/charts/employer-costs-for-employee-compensation/costs-by-industry.htm Europe: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20250328-1"
-    rationale: Loaded US$ an hour. China is 80,739 yuan a year for production staff in 2025, with a guessed 30% on-costs and 2,300 hours. US is between manufacturing ($47.64) and transport and warehousing ($49.70). Europe is EU industry (34 euros in 2024), nudged down for lower-wage countries in the IFR grouping.
+    source: "China: https://www.stats.gov.cn/english/PressRelease/202605/t20260518_1963740.html US: https://www.bls.gov/news.release/ecec.t04.htm Europe: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260331-2"
+    rationale: Fully loaded US$/hr in data/labor_market.csv. China is NBS 2025 production staff (80,739 CNY) × 1.30 on-costs / 2,300 hrs / 7.2 CNY/USD ≈ $6.34/hr. US is BLS ECEC Sept 2026 manufacturing production & material moving ($38.66/hr) + ~7% turnover/training overhead. Europe derives from Eurostat 2025 EU-27 industry adjusted down ~12% for non-EU IFR Europe countries.
   wage_growth:
     value: {china: 0.04, us: 0.01, europe: 0.01}
     status: guess
@@ -215,11 +231,13 @@ causal:
     rationale: Paid hours a week.
   addressable_workers:
     value:
-      china: {tote_handling: 6000, palletising: 2500, machine_tending: 8000, kitting_assembly: 25000}
-      us: {tote_handling: 1500, palletising: 500, machine_tending: 900, kitting_assembly: 2500}
-      europe: {tote_handling: 2000, palletising: 800, machine_tending: 2200, kitting_assembly: 6500}
-    status: guess
-    rationale: Thousands of full-time workers on tasks not already automated. Orders of magnitude only, to be replaced by the data work in issue 8.
+      china: {tote_handling: 6500, palletising: 2600, machine_tending: 8500, kitting_assembly: 22000}
+      us: {tote_handling: 1450, palletising: 550, machine_tending: 930, kitting_assembly: 2100}
+      europe: {tote_handling: 2100, palletising: 850, machine_tending: 2300, kitting_assembly: 5800}
+    status: estimated
+    last_verified: 2026-12-29
+    source: "US: https://www.bls.gov/ooh/transportation-and-material-moving/hand-laborers-and-material-movers.htm Europe: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20251209-2 China: https://ifr.org/ifr-press-releases/news/robot-density-highest-in-south-korea-singapore-and-germany"
+    rationale: Thousands of full-time workers on tasks not already automated, anchored to BLS OEWS May 2025 (US), Eurostat SBS 2024 EU-27 with IFR Europe adjustment (Europe), and NBS/IFR manufacturing density implied workforce (China). See data/labor_market.csv and docs/empirical-data.md.
   addressable_scale:
     value: {p10: 0.4, p90: 2.0}
     status: guess
@@ -237,8 +255,13 @@ causal:
     value: {p10: 25000, p90: 60000}
     status: estimated
     last_verified: 2026-12-29
-    source: "Bank of America: https://institute.bankofamerica.com/content/dam/transformation/physical-ai-part-2.pdf Morgan Stanley: https://www.grabarobot.com/blog/humanoid-robot-bill-of-materials-cost-2026/"
-    rationale: Production cost of an industrial-grade unit made in China. Spans published parts estimates of about $35,000 (Bank of America, China supply chain) and $55,000 (Morgan Stanley), read from secondary sources.
+    data_ref:
+      file: data/observations.csv
+      series: humanoid_bom_china
+      period: "2026"
+      region: china
+    source: "Bank of America: https://institute.bankofamerica.com/content/dam/transformation/physical-ai-part-2.pdf Morgan Stanley: https://advisor.morganstanley.com/john.howard/documents/field/j/jo/john-howard/The_Humanoid_100_-_Mapping_the_Humanoid_Robot_Value_Chain.pdf"
+    rationale: Production cost of an industrial-grade unit made in China. Spans Bank of America Institute (~$35,000 China supply chain, Mar 2026) and Morgan Stanley Optimus Gen 2 teardown (~$55,000, Feb 2025). See data/component_bom.csv.
   mobile_manipulator_cost_2026:
     value: {p10: 25000, p90: 70000}
     status: guess
@@ -253,8 +276,10 @@ causal:
     rationale: Price over production cost.
   integration_cost:
     value: {p10: 10000, p90: 60000}
-    status: guess
-    rationale: One-off site cost per mobile robot.
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://www.roboticscenter.ai/blog/warehouse-robot-roi
+    rationale: One-off site cost per mobile robot (site mapping, WMS/MES integration, safety sign-off, 3-6 month ramp). See data/labor_market.csv.
   fixed_arm_integration:
     value: 110000
     status: guess
@@ -282,9 +307,11 @@ causal:
 
   # Adoption
   payback_limit:
-    value: {low: 12, mode: 24, high: 40}
-    status: guess
-    rationale: Months at which half of buyers would invest.
+    value: {low: 15, mode: 24, high: 36}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://www.supplychaindesk.com/blog/warehouse-automation-guide/
+    rationale: Months at which half of buyers would invest, anchored to commercial AMR deployment benchmarks (18-36 months; fixed automation 24-60 months). See data/labor_market.csv.
   payback_spread:
     value: 0.5
     status: guess
@@ -305,8 +332,10 @@ causal:
   # Learning and supply
   learning_rate:
     value: {low: 0.05, mode: 0.15, high: 0.25}
-    status: guess
-    rationale: Fall in production cost for each doubling of cumulative output.
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://ourworldindata.org/learning-curve
+    rationale: Fall in production cost for each doubling of cumulative output. Spans mature industrial automation (~10-15%) to Li-ion batteries and solar PV (~18-23%). See data/component_bom.csv.
   cost_floor_share:
     value: {low: 0.1, mode: 0.2, high: 0.4}
     status: guess
@@ -322,27 +351,37 @@ causal:
   assembly_capacity_2026:
     value: {p10: 70, p90: 160}
     status: guess
-    rationale: Thousands of mobile robots a year. Above 2026 output, because makers have announced plants ahead of orders.
+    rationale: Thousands of mobile robots a year. Above 2026 output, because makers have announced plants ahead of orders. See data/supply_chain_capacity.csv.
   assembly_split:
     value: {china: 0.85, us: 0.11, europe: 0.04}
     status: guess
     rationale: Most humanoids shipped in 2026 were made in China.
   assembly_growth_limit:
     value: {p10: 0.4, p90: 1.5}
-    status: guess
-    rationale: Largest yearly growth in assembly capacity at normal funding.
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://epoch.ai/blog/how-fast-could-robot-production-scale-up
+    rationale: Largest yearly growth in assembly capacity at normal funding. Epoch AI finds 6-9 mo China greenfield (10-12 mo typical) and 24+ mo West greenfield (6-10 mo auto-plant retrofit). See data/supply_chain_capacity.csv.
   component_capacity_2026:
     value:
-      reducers: {p10: 100, p90: 400}
-      roller_screws: {p10: 60, p90: 300}
+      reducers: {p10: 150, p90: 450}
+      roller_screws: {p10: 100, p90: 450}
       hands: {p10: 70, p90: 300}
-    status: guess
+    status: estimated
+    last_verified: 2026-12-29
+    data_ref:
+      file: data/observations.csv
+      series: humanoid_reducer_ceiling
+      period: "2026"
+      region: global
     source: https://epoch.ai/blog/how-fast-could-robot-production-scale-up
-    rationale: Humanoid sets a year in thousands. Reducers are Epoch AI's ceiling of 500,000 less supply kept by industrial robots. No figures were found for screws or hands.
+    rationale: Humanoid sets a year in thousands (net of shared industrial demand). Epoch AI puts gross ceilings at 500k planetary/cycloidal reducers, 1.0M harmonic reducers, and 1.5M planetary roller screws. Hands remain nascent dedicated supply. See data/supply_chain_capacity.csv for substitution options.
   component_growth_limit:
-    value: {p10: 0.25, p90: 0.9}
-    status: guess
-    rationale: Largest yearly growth in component capacity at normal funding.
+    value: {p10: 0.30, p90: 1.00}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://epoch.ai/blog/how-fast-could-robot-production-scale-up
+    rationale: Largest yearly growth in component capacity at normal funding. Epoch AI estimates 2x reducer output by 2028 and 4x by 2030 (~41%/yr) as a baseline floor, and up to 10-30x over 3-4 years under a demand shock.
   component_intensity:
     value:
       humanoid: {reducers: 1.0, roller_screws: 0.5, hands: 0.8}
@@ -362,7 +401,8 @@ causal:
   other_use_growth:
     value: {low: 0.05, mode: 0.45, high: 0.85}
     status: guess
-    rationale: Log growth in 2027 at constant price, for research, entertainment, reception, retail and homes.
+    last_verified: 2026-12-29
+    rationale: Log growth in 2027 at constant price, for research, entertainment, reception, retail and homes (~82% of H1 2026 shipments in data/deployments.csv). No published forecast decomposes non-V1 demand.
   other_use_growth_decay:
     value: 0.88
     status: guess
