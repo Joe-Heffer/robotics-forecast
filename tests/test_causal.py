@@ -136,7 +136,7 @@ def test_unlimited_supply_means_demand_binds(register):
 
 
 def test_scarce_component_is_named(register):
-    scarce = {"reducers": 1e6, "roller_screws": 1e6, "hands": 5}
+    scarce = {"reducers": 1e6, "roller_screws": 1e6, "hands": 5, "motors": 1e6}
     r = simulate(register, n=N, overrides={"component_capacity_2026": scarce})
     assert (r.binding_world[:, 1] == causal.LIMITS.index("hands")).all()
 
@@ -182,6 +182,48 @@ def test_policies_act_in_the_expected_direction(register, default):
         causal.regime(register, "nonsense")
     with pytest.raises(ValueError, match="unknown causal"):
         causal.draw(register, 2, {"nonsense": 1})
+
+
+def test_shipments_split_into_v1_and_other_uses(default):
+    v1 = default.humanoid_shipments - default.other_shipments
+    regions = default.v1_units[:, :, :, 0].sum(axis=2)
+    assert (default.other_shipments > 0).all()
+    assert (v1 >= regions - 1e-3 * default.humanoid_shipments).all()
+
+
+def test_small_makers_do_not_starve_the_others_of_orders(register):
+    """Extra makers with little capacity must not lower total shipments."""
+    split = {"china": 0.85, "us": 0.1, "europe": 0.047}
+    tiny = {"south_korea": 0.0015, "japan": 0.0015}
+    none = {"china": 1, "us": 1, "europe": 1, "south_korea": 1e-9, "japan": 1e-9}
+    alone = simulate(
+        register,
+        n=N,
+        overrides={"assembly_split": split | tiny, "origin_preference": none},
+    )
+    ratio = np.median(simulate(register, n=N).humanoid_shipments, 0) / np.median(
+        alone.humanoid_shipments, 0
+    )
+    np.testing.assert_allclose(ratio, 1, atol=0.03)
+
+
+def test_makers_without_a_market_supply_the_others(register):
+    alone = {
+        "china": 0.85,
+        "us": 0.1,
+        "europe": 0.048,
+        "south_korea": 0.001,
+        "japan": 0.001,
+    }
+    more = {**alone, "europe": 0.001, "south_korea": 0.048}
+    a, b = (
+        simulate(register, n=N, overrides={"assembly_split": split})
+        for split in (alone, more)
+    )
+    assert a.v1_units.shape[2] == len(causal.REGIONS)
+    # Total capacity is the same, so shipments barely depend on who holds it.
+    ratio = np.median(b.humanoid_shipments, 0) / np.median(a.humanoid_shipments, 0)
+    np.testing.assert_allclose(ratio, 1, atol=0.05)
 
 
 def test_component_controls_cap_makers_outside_china():
@@ -246,7 +288,7 @@ def test_distance():
 def test_sensitivity_finds_the_driver(register, default):
     rows = {r["input"]: r for r in analysis.sensitivity(register, default)}
     assert rows["mtbi_annual_growth"]["mtbi_2035"] > 0.4
-    assert "wage.us" not in rows  # fixed inputs have no rank
+    assert "worker_hours.us" not in rows  # fixed inputs have no rank
 
 
 def test_fit_drops_runs_with_too_much_demand_in_2026(register):
@@ -310,7 +352,9 @@ def test_regional_integration_cost_factor_lowers_china_cost_and_payback(register
         overrides={"integration_cost_factor": {"china": 1.0, "us": 1.0, "europe": 1.0}},
     )
     regional = simulate(register, n=200)
-    assert (regional.cost[:, :, china] < uniform.cost[:, :, china]).all()
+    lower = regional.cost[:, :, china] < uniform.cost[:, :, china]
+    # Later, extra demand in China can use up shared parts and slow learning.
+    assert lower[:, 0].all() and lower.mean() > 0.999
     # The US is the baseline, so its costs can change only through later feedback.
     us = causal.REGIONS.index("us")
     np.testing.assert_array_equal(regional.cost[:, 0, us], uniform.cost[:, 0, us])

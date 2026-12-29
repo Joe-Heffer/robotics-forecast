@@ -18,10 +18,12 @@ from .assumptions import sample_distribution, values
 
 YEARS = tuple(range(2026, 2036))
 REGIONS = ("china", "us", "europe")
+# Places that make robots. Those after the first three are not modelled as buyers.
+MAKERS = (*REGIONS, "south_korea", "japan")
 TYPES = ("humanoid", "mobile_manipulator", "fixed_arm")
 MOBILE = TYPES[:2]
 TASKS = ("tote_handling", "palletising", "machine_tending", "kitting_assembly")
-COMPONENTS = ("reducers", "roller_screws", "hands")
+COMPONENTS = ("reducers", "roller_screws", "hands", "motors")
 LIMITS = ("demand", "assembly", *COMPONENTS, "export_controls")
 WEEKS = 52
 H95_FACTOR = -math.log(0.95)
@@ -237,7 +239,7 @@ def open_to_west(assembly, components, china_share, control, load, ordered):
     robots = np.divide(
         supply * ordered, load, out=np.full_like(load, np.inf), where=load > 0
     ).min(axis=1)
-    west = np.arange(len(REGIONS)) != REGIONS.index("china")
+    west = np.arange(assembly.shape[1]) != MAKERS.index("china")
     usable = np.where(control[:, 0] > 0, robots, np.inf)
     west_cap = assembly[:, west].sum(axis=1)
     scale = np.minimum(
@@ -277,6 +279,7 @@ class Result:
     loops: Loops
     inputs: dict[str, Any]
     humanoid_shipments: np.ndarray  # worldwide, all uses, thousands
+    other_shipments: np.ndarray  # humanoids for uses outside V1, worldwide, thousands
     industrial_installations: np.ndarray  # copied from the baseline, thousands
     v1_units: np.ndarray  # run, year, region, type; thousands
     v1_demand: np.ndarray  # as v1_units
@@ -332,6 +335,7 @@ def simulate(
     integration = by_type(p["integration_cost"], p["fixed_arm_integration"]) * _axis(
         p, "integration_cost_factor", REGIONS, 1
     )
+    fixed_arm_price = _axis(p, "fixed_arm_price", REGIONS, 1)
     life = by_type(p["service_life"], p["fixed_arm_life"])
     raw_mtbi_2026 = (
         _wide(p["mtbi_2026"])
@@ -341,11 +345,12 @@ def simulate(
     certified = _axis(p, "certification_year", REGIONS, 1)
     subsidy = 1 - _axis(p, "purchase_subsidy", REGIONS, 1)
     # The last buyer is every humanoid outside V1: other uses and other regions.
-    tariff = np.zeros((nr + 1, nr))
+    tariff = np.zeros((nr + 1, len(MAKERS)))
     for i, buyer in enumerate(REGIONS):
-        for j, maker in enumerate(REGIONS):
+        for j, maker in enumerate(MAKERS):
             tariff[i, j] = p[f"tariff.{buyer}.{maker}"]
-    origin_cost = np.array([p[f"origin_cost.{r}"] for r in REGIONS])
+    preference = np.array([p[f"origin_preference.{r}"] for r in MAKERS])
+    origin_cost = np.array([p[f"origin_cost.{r}"] for r in MAKERS])
     intensity = np.array(
         [[p[f"component_intensity.{t}.{c}"] for c in COMPONENTS] for t in MOBILE]
     )
@@ -388,7 +393,7 @@ def simulate(
     exponent, trend = cost_curve(p, loops)
     learning, trend = one(exponent)[:, None], one(trend)[:, None]
     assembly = one(p["assembly_capacity_2026"])[:, None] * np.array(
-        [p[f"assembly_split.{r}"] for r in REGIONS]
+        [p[f"assembly_split.{r}"] for r in MAKERS]
     )
     components = np.stack(
         [one(p[f"component_capacity_2026.{c}"]) for c in COMPONENTS], axis=1
@@ -409,6 +414,7 @@ def simulate(
         loops=loops,
         inputs=p,
         humanoid_shipments=np.empty((n, ny), f32),
+        other_shipments=np.empty((n, ny), f32),
         industrial_installations=_copy_industrial(register, n),
         v1_units=np.empty((n, ny, nr, nt), f32),
         v1_demand=np.empty((n, ny, nr, nt), f32),
@@ -466,12 +472,13 @@ def simulate(
             unit_cost = unit_cost_2026 * (yr_floor + (1 - yr_floor) * volume)
         else:
             unit_cost = unit_cost_2026
-        duty = np.broadcast_to(tariff, (n, nr + 1, nr)).copy()
+        duty = np.broadcast_to(tariff, (n, *tariff.shape)).copy()
         extra = p["section_232.rate"] * (year >= one(p["section_232_year"]))
-        duty[:, 1, 0] += extra
-        duty[:, 1, 2] += extra
+        us = REGIONS.index("us")
+        imported = np.arange(len(MAKERS)) != us
+        duty[:, us, imported] += extra[:, None]
         landed = origin_cost * (1 + duty)
-        appeal = landed ** -p["origin_choice_strength"]
+        appeal = preference * landed ** -p["origin_choice_strength"]
         if year > 2026:
             appeal[:, 1, 0] *= 1 - p["import_ban.us"]
             appeal[:, 2, 0] *= 1 - p["import_ban.europe"]
@@ -480,7 +487,7 @@ def simulate(
         markup = 1 + p["price_markup"]
         price = np.empty((n, nr, nt, 1))
         price[:, :, :2, 0] = unit_cost[:, None, :] * markup * buyer_factor
-        price[:, :, 2, 0] = p["fixed_arm_price"]
+        price[:, :, 2, 0] = fixed_arm_price[:, :, 0, 0]
         price[:, 1, 2, 0] *= 1 + extra
         price *= subsidy
 
@@ -667,6 +674,7 @@ def simulate(
 
         r = result
         r.humanoid_shipments[:, y] = shipments
+        r.other_shipments[:, y] = shipped_other
         r.v1_units[:, y] = (delivered + trial_units).sum(axis=3)
         r.v1_demand[:, y] = (demand + pilots + trials).sum(axis=3)
         r.task_share[:, y] = np.minimum(1, working * useful / work)

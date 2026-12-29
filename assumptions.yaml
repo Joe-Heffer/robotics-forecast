@@ -218,11 +218,14 @@ causal:
 
   # Labour and the work available
   wage:
-    value: {china: 6.4, us: 41.5, europe: 35.0}
+    value:
+      china: {low: 5.5, mode: 6.4, high: 8.5}
+      us: {low: 37.0, mode: 41.5, high: 49.0}
+      europe: {low: 30.0, mode: 35.0, high: 42.0}
     status: estimated
     last_verified: 2026-12-29
     source: "China: https://www.stats.gov.cn/english/PressRelease/202605/t20260518_1963740.html US: https://www.bls.gov/news.release/ecec.t04.htm Europe: https://ec.europa.eu/eurostat/web/products-eurostat-news/w/ddn-20260331-2"
-    rationale: Fully loaded US$/hr in data/labor_market.csv. China is NBS 2025 production staff (80,739 CNY) × 1.30 on-costs / 2,300 hrs / 7.2 CNY/USD ≈ $6.34/hr. US is BLS ECEC Sept 2026 manufacturing production & material moving ($38.66/hr) + ~7% turnover/training overhead. Europe is EU-27 industry in 2024 (33.9 euros, Eurostat ddn-20250328-1) raised by the 4.1% rise in EU labour costs in 2025, at the ECB 2025 average of US$1.13, less a guessed 12% for lower-wage countries in the IFR grouping, which gives about $35.
+    rationale: Fully loaded US$/hr in data/labor_market.csv. China is NBS 2025 production staff (80,739 CNY) × 1.30 on-costs / 2,300 hrs / 7.2 CNY/USD ≈ $6.34/hr. US is BLS ECEC Sept 2026 manufacturing production & material moving ($38.66/hr) + ~7% turnover/training overhead. Europe is EU-27 industry in 2024 (33.9 euros, Eurostat ddn-20250328-1) raised by the 4.1% rise in EU labour costs in 2025, at the ECB 2025 average of US$1.13, less a guessed 12% for lower-wage countries in the IFR grouping, which gives about $35. Ranges are those in data/labor_market.csv. For China, pay in the eastern region was only 2% above the national figure (82,365 against 80,739 CNY) and in foreign-invested plants 18% above, so the high end covers plants on the coast.
   wage_growth:
     value: {china: 0.04, us: 0.01, europe: 0.01}
     status: guess
@@ -269,9 +272,9 @@ causal:
     status: guess
     rationale: Production cost of a mobile base with one or two arms.
   fixed_arm_price:
-    value: 35000
+    value: {china: 28000, us: 35000, europe: 35000}
     status: guess
-    rationale: Price of an arm and controller. Mature, so held constant.
+    rationale: Price of an arm and controller. Mature, so held constant. Trade sites put Chinese brands 10% to 50% below foreign ones, and those brands sell 55% of the arms installed in China (data/deployments.csv), so the average there is set 20% lower.
   price_markup:
     value: 0.35
     status: guess
@@ -371,9 +374,11 @@ causal:
     status: guess
     rationale: Thousands of mobile robots a year. Above 2026 output, because makers have announced plants ahead of orders. See data/supply_chain_capacity.csv.
   assembly_split:
-    value: {china: 0.85, us: 0.11, europe: 0.04}
+    value: {china: 0.85, us: 0.10, europe: 0.035, south_korea: 0.01, japan: 0.005}
     status: guess
-    rationale: Most humanoids shipped in 2026 were made in China.
+    last_verified: 2026-12-29
+    source: https://en.sedaily.com/news/2026/06/29/korea-to-commercialize-industry-specific-humanoids-by-2028
+    rationale: Most humanoids shipped in 2026 were made in China. South Korea held about 1% of the market in 2025, according to the minister who pledged to raise it to 20%. No figure was found for Japan. The other shares are judgement.
   assembly_growth_limit:
     value: {p10: 0.4, p90: 1.5}
     status: guess
@@ -385,6 +390,7 @@ causal:
       reducers: {p10: 150, p90: 450}
       roller_screws: {p10: 100, p90: 450}
       hands: {p10: 70, p90: 300}
+      motors: {p10: 450, p90: 1800}
     status: guess
     last_verified: 2026-12-29
     data_ref:
@@ -393,7 +399,7 @@ causal:
       period: "2026"
       region: global
     source: https://epoch.ai/blog/how-fast-could-robot-production-scale-up
-    rationale: Humanoid sets a year in thousands (net of shared industrial demand). Epoch AI puts gross ceilings at 500k planetary/cycloidal reducers, 1.0M harmonic reducers, and 1.5M planetary roller screws. Hands remain nascent dedicated supply. See data/supply_chain_capacity.csv for substitution options. The sources give gross ceilings. The share left for humanoids is judgement, and no ceiling was found for hands.
+    rationale: Humanoid sets a year in thousands (net of shared industrial demand). Epoch AI puts gross ceilings at 500k planetary/cycloidal reducers, 1.0M harmonic reducers, 1.5M planetary roller screws and 4.5M motors. Hands remain nascent dedicated supply. See data/supply_chain_capacity.csv for substitution options. The sources give gross ceilings. The share left for humanoids is judgement, and no ceiling was found for hands. Motors stand for the rare-earth magnets in them, and get 10% to 40% of the gross figure.
   component_growth_limit:
     value: {p10: 0.30, p90: 1.00}
     status: estimated
@@ -402,10 +408,10 @@ causal:
     rationale: Largest yearly growth in component capacity at normal funding. Epoch AI estimates 2x reducer output by 2028 and 4x by 2030 (~41%/yr) as a baseline floor, and 10-30x as plausible under a demand shock.
   component_intensity:
     value:
-      humanoid: {reducers: 1.0, roller_screws: 0.5, hands: 0.8}
-      mobile_manipulator: {reducers: 0.5, roller_screws: 0.0, hands: 0.4}
+      humanoid: {reducers: 1.0, roller_screws: 0.5, hands: 0.8, motors: 1.0}
+      mobile_manipulator: {reducers: 0.5, roller_screws: 0.0, hands: 0.4, motors: 0.35}
     status: guess
-    rationale: Humanoid sets per robot. Many humanoids use rotary joints only, and many mobile manipulators use simple grippers.
+    rationale: Humanoid sets per robot. Many humanoids use rotary joints only, and many mobile manipulators use simple grippers. They have about 10 motors against 28 in a humanoid (data/component_bom.csv).
   capacity_headroom:
     value: 1.25
     status: guess
@@ -459,9 +465,9 @@ causal:
   # Policy
   tariff:
     value:
-      china: {china: 0.0, us: 0.1, europe: 0.08}
-      us: {china: 0.4, us: 0.0, europe: 0.15}
-      europe: {china: 0.02, us: 0.02, europe: 0.0}
+      china: {china: 0.0, us: 0.1, europe: 0.08, south_korea: 0.08, japan: 0.08}
+      us: {china: 0.4, us: 0.0, europe: 0.15, south_korea: 0.15, japan: 0.15}
+      europe: {china: 0.02, us: 0.02, europe: 0.0, south_korea: 0.0, japan: 0.0}
     status: guess
     source: https://keeprobots.com/notes/us-tariffs-chinese-made-robots-2026/
     rationale: By buyer, then maker. The US rate on China is from one unofficial source and the others are guesses.
@@ -474,17 +480,23 @@ causal:
     status: guess
     rationale: Set to 1 to bar robots made in China.
   china_component_share:
-    value: {reducers: 0.5, roller_screws: 0.5, hands: 0.8}
+    value: {reducers: 0.5, roller_screws: 0.5, hands: 0.8, motors: 0.95}
     status: guess
-    rationale: China's share of world component capacity, held constant. No figures were found. Japan is a large maker of reducers, and most hands are made by Chinese suppliers. Matters only when component_export_control is above 0.
+    last_verified: 2026-12-29
+    source: https://aa.com.tr/en/economy/international-energy-agency-warns-rare-earth-supply-diversification-lags-rising-global-demand/3898514
+    rationale: China's share of world component capacity, held constant. For motors this is its share of permanent magnets, which a news report of IEA figures puts at nearly 95%. No figures were found for the rest. Japan is a large maker of reducers, and most hands are made by Chinese suppliers. Matters only when component_export_control is above 0.
   component_export_control:
     value: 0
     status: guess
-    rationale: Share of China's components withheld from robot makers in the US and Europe, from 2027. 1 is a full stop.
+    rationale: Share of China's components withheld from robot makers in other countries, from 2027. 1 is a full stop.
   origin_cost:
-    value: {china: 1.0, us: 1.6, europe: 1.5}
+    value: {china: 1.0, us: 1.6, europe: 1.5, south_korea: 1.4, japan: 1.4}
     status: guess
-    rationale: Production cost relative to China.
+    rationale: Production cost relative to China. South Korea and Japan are put a little below Europe for their electronics and parts industries.
+  origin_preference:
+    value: {china: 1.0, us: 1.0, europe: 1.0, south_korea: 0.05, japan: 0.025}
+    status: guess
+    rationale: Weight on each maker beside its landed cost. South Korea and Japan are set so that their share of first-choice orders outside the three regions is close to their share of output, about 1% and 0.5%. Without this, buyers would send them a fifth of all orders and other makers would build too few factories.
   origin_choice_strength:
     value: 4.0
     status: guess
@@ -509,14 +521,20 @@ causal:
 policy_regimes:
   free-trade:
     value:
-      tariff: {china: {china: 0, us: 0, europe: 0}, us: {china: 0, us: 0, europe: 0}, europe: {china: 0, us: 0, europe: 0}}
+      tariff:
+        china: {china: 0, us: 0, europe: 0, south_korea: 0, japan: 0}
+        us: {china: 0, us: 0, europe: 0, south_korea: 0, japan: 0}
+        europe: {china: 0, us: 0, europe: 0, south_korea: 0, japan: 0}
       section_232: {probability: 0, rate: 0, first_year: 2027, last_year: 2029}
     status: guess
     rationale: No tariffs on robots.
   high-tariffs:
     value:
       section_232: {probability: 1, rate: 0.5, first_year: 2027, last_year: 2027}
-      tariff: {china: {china: 0, us: 0.25, europe: 0.08}, us: {china: 0.4, us: 0, europe: 0.15}, europe: {china: 0.3, us: 0.02, europe: 0}}
+      tariff:
+        china: {china: 0, us: 0.25, europe: 0.08, south_korea: 0.08, japan: 0.08}
+        us: {china: 0.4, us: 0, europe: 0.15, south_korea: 0.15, japan: 0.15}
+        europe: {china: 0.3, us: 0.02, europe: 0, south_korea: 0, japan: 0}
     status: guess
     rationale: A 50% Section 232 tariff and a 30% European tariff on robots made in China.
   import-ban:
@@ -528,7 +546,7 @@ policy_regimes:
     value:
       component_export_control: 1
     status: guess
-    rationale: China stops selling robot components to makers in the US and Europe from 2027, but still sells finished robots.
+    rationale: China stops selling robot components to makers in other countries from 2027, but still sells finished robots.
   decoupling:
     value:
       import_ban: {us: 1, europe: 1}

@@ -83,6 +83,13 @@ def summary(result: causal.Result) -> list[Row]:
     r = result
     rows = [
         *_rows("humanoid_shipments", "thousand robots", r.humanoid_shipments, []),
+        *_rows("humanoids_other_uses", "thousand robots", r.other_shipments, []),
+        *_rows(
+            "humanoids_v1_uses",
+            "thousand robots",
+            r.humanoid_shipments - r.other_shipments,
+            [],
+        ),
         *_rows(
             "industrial_installations_copied_from_baseline",
             "thousand robots",
@@ -350,7 +357,13 @@ def _fixed(spec: Any) -> bool:
 
 
 # A 10% change has no meaning for a switch, a set of dates or a set of shares.
-NOT_SCALED = {"section_232", "import_ban", "assembly_split", "certification_year"}
+NOT_SCALED = {
+    "section_232",
+    "import_ban",
+    "assembly_split",
+    "origin_preference",
+    "certification_year",
+}
 
 
 def fixed_inputs(register: dict[str, Any], n: int = 2000) -> list[Row]:

@@ -91,7 +91,8 @@ def _whole(value: float) -> str:
 def backtest(register: dict[str, Any], folder: Path | str, fmt: str = "text") -> str:
     series = history.load(folder)
     forecasts = history.load_forecasts(series, folder)
-    rows = rivals.summary(rivals.backtest(register, series))
+    scored = rivals.backtest(register, series)
+    rows = rivals.summary(scored)
     report = Report("Backtests of the rival models", fmt)
     report.note(
         "CRPS and pinball loss are on the logarithm of the outcome. Lower is better. "
@@ -134,6 +135,26 @@ def backtest(register: dict[str, Any], folder: Path | str, fmt: str = "text") ->
             "No change": _of("no_change_mape", _percent),
             "Too high": _of("too_high", _percent),
         },
+    )
+    report.table(
+        "calibration",
+        "Range that held 80% of past volume forecasts, cost and supply model",
+        rivals.calibration(scored),
+        {
+            "Years": _of("horizon"),
+            "Domains": _of("domains"),
+            "Model's own range held": _of("own", _percent),
+            "Needed on each side": _of("needed", lambda x: f"×/÷ {np.exp(x):.1f}"),
+            "Held, set by other domains": _of("left_out", _percent),
+        },
+    )
+    surges = rivals.after_surges(series)
+    low, mid, high = analysis.quantiles(np.array([r["ratio"] for r in surges]))
+    report.data["after_surges"] = surges
+    report.note(
+        f"After a year in which volume grew at least {rivals.SURGE:g}-fold, log growth "
+        f"the next year was {low:.0%}, {mid:.0%} and {high:.0%} of the surge (10%, 50% "
+        f"and 90% points of {len(surges)} cases, many from the same series)."
     )
     spec = analysis.values(register, "causal")["learning_rate"]
     report.table(

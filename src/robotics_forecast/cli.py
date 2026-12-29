@@ -15,6 +15,7 @@ from . import (
     analysis,
     assumptions,
     baseline,
+    calibration,
     causal,
     diff,
     fitting,
@@ -102,6 +103,8 @@ def simulate_causal(args: argparse.Namespace) -> None:
         raise ValueError("--cutoff needs --fit")
     overrides = causal.regime(register, args.policy)
     result = causal.simulate(register, loops, args.samples, overrides)
+    if args.supply_only and loops == causal.SUPPLY_ONLY and not args.fit:
+        result = calibration.widen(result)
     if args.fit:
         result = fitting.fit(register, result, args.cutoff).result
     if args.format == "table":
@@ -124,6 +127,11 @@ def print_causal(result: causal.Result) -> None:
     hours = r.paid_hours[..., :mobile].sum(axis=(2, 3))
     tables = [
         ("Humanoid shipments, all uses (thousands)", r.humanoid_shipments),
+        (
+            "Humanoids for factories and warehouses, worldwide (thousands)",
+            r.humanoid_shipments - r.other_shipments,
+        ),
+        ("Humanoids for all other uses (thousands)", r.other_shipments),
         (
             "Industrial installations (thousands), copied from the baseline",
             r.industrial_installations,

@@ -26,6 +26,7 @@
   --lim-reducers: #0f766e;
   --lim-roller_screws: #b45309;
   --lim-hands: #c2410c;
+  --lim-motors: #0e7490;
   --lim-export_controls: #57534e;
 
   --badge-measured-bg: #e3f2ec;
@@ -77,6 +78,7 @@
     --lim-reducers: #2dd4bf;
     --lim-roller_screws: #f59e0b;
     --lim-hands: #fb923c;
+    --lim-motors: #67e8f9;
     --lim-export_controls: #a8a29e;
 
     --badge-measured-bg: #12332a;
@@ -120,6 +122,7 @@
   --lim-reducers: #2dd4bf;
   --lim-roller_screws: #f59e0b;
   --lim-hands: #fb923c;
+  --lim-motors: #67e8f9;
   --lim-export_controls: #a8a29e;
 
   --badge-measured-bg: #12332a;
@@ -540,6 +543,7 @@ figcaption {
 .key.lim-reducers { background: var(--lim-reducers); }
 .key.lim-roller_screws { background: var(--lim-roller_screws); }
 .key.lim-hands { background: var(--lim-hands); }
+.key.lim-motors { background: var(--lim-motors); }
 .key.lim-export_controls { background: var(--lim-export_controls); }
 
 .scroll {

@@ -143,7 +143,16 @@ def test_register_matches_labor_market_figures():
         for r in rows
         if r["metric"] == "fully_loaded_v1_wage"
     }
-    assert wages == causal["wage"]["value"]
+    ranges = {
+        r["region"]: {
+            "low": float(r["low"]),
+            "mode": float(r["value"]),
+            "high": float(r["high"]),
+        }
+        for r in rows
+        if r["metric"] == "fully_loaded_v1_wage"
+    }
+    assert ranges == causal["wage"]["value"]
     workers = {region: {} for region in wages}
     for r in rows:
         if r["metric"] == "addressable_workers":

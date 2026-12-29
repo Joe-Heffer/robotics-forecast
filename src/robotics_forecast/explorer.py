@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from . import analysis, assumptions, baseline, causal, scenarios, sdl
+from . import analysis, assumptions, baseline, calibration, causal, scenarios, sdl
 from .causal import LIMITS, MOBILE, REGIONS, YEARS
 
 RUNS = 2000
@@ -20,6 +20,7 @@ MODULES = (
     "analysis",
     "assumptions",
     "baseline",
+    "calibration",
     "causal",
     "explorer",
     "scenarios",
@@ -214,7 +215,9 @@ def run(register: Row, choices: dict[str, Any] | None = None, n: int = RUNS) -> 
     if (choices or {}).get("lab_feedback") in (True, "on"):
         boost = sdl.build_hardware_boost(sdl.simulate(register, n=n))
     full = causal.simulate(register, inputs=inputs, hardware_boost=boost)
-    supply = causal.simulate(register, causal.SUPPLY_ONLY, inputs=inputs)
+    supply = calibration.widen(
+        causal.simulate(register, causal.SUPPLY_ONLY, inputs=inputs)
+    )
     small = {**copy.copy(register), "samples": n}
     trend = np.stack(list(baseline.run(small)["humanoid"].values()), axis=1) * 1000
     units = full.v1_units[..., : len(MOBILE)]

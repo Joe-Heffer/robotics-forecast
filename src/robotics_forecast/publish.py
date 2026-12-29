@@ -21,6 +21,7 @@ LIMIT_NAMES = {
     "reducers": "Reducers",
     "roller_screws": "Roller screws",
     "hands": "Hands",
+    "motors": "Motors and magnets",
     "export_controls": "Export controls",
 }
 Row = dict[str, Any]

@@ -39,7 +39,7 @@ This addresses the open question in [causal-model.md](causal-model.md#open-quest
 US figures anchor to BLS OEWS May 2025 occupations (`SOC 53-7062`, `53-7064`, `51-9111`, `51-2090`). Europe scales from Eurostat SBS 2024 EU-27 industry employment (33.6M) with non-EU IFR Europe adjustment. The sources give total employment only. The split by task is judgement, so all of these figures are labelled `guess`, and those for Europe and China are orders of magnitude.
 
 Key derived parameters in `assumptions.yaml`:
-- `wage`: China `$6.4/hr`, US `$41.5/hr`, Europe `$35.0/hr` (the US figure was `$48.0`, an average for all workers. It now covers production and material moving, plus turnover overhead). Europe is €33.9 (EU industry, 2024) × 1.041 × 1.13 $/€, less a guessed 12%.
+- `wage` (most likely values. Each now has the range in `labor_market.csv`): China `$6.4/hr`, US `$41.5/hr`, Europe `$35.0/hr` (the US figure was `$48.0`, an average for all workers. It now covers production and material moving, plus turnover overhead). Europe is €33.9 (EU industry, 2024) × 1.041 × 1.13 $/€, less a guessed 12%.
 - `supervisor_wage_factor`: `1.35` (BLS ECEC manufacturing IMR technician `$52.33/hr` ÷ production/material moving `$38.66/hr`).
 - `scheduled_hours`: `{low: 40, mode: 80, high: 140}` hrs/week (1-, 2-, 3-shift utilisation), a `guess`.
 - `integration_cost`: `{p10: $10k, p90: $60k}` per mobile robot (vs. `$110k` fixed-arm cell), a `guess`. The source gives 50–100% of hardware cost and no figure per robot. Both are US figures, multiplied by `integration_cost_factor` (China 0.35, US 1, Europe 0.85), also a `guess` with no source.
@@ -65,8 +65,16 @@ Anchored primarily to **Epoch AI (Apr 2026)** ([How fast could robot production 
 | Planetary roller screws | `shared` | 1,500,000 | 100–450 | 12 / 24 mo | Ball screws or rotary actuators (mass/life penalty) |
 | Dexterous hands | `dedicated` | 150,000 pairs (est.) | 70–300 | 9 / 18 mo | Parallel/suction grippers (−75% cost; sufficient for tote/pallet) |
 | Torque sensors / encoders | `shared` | 1,250,000 each | Non-binding (2026–2028) | 9 / 18 mo | Motor-current sensing / magnetic encoders |
-| Servo motors / controllers | `shared` | 4,545,000 / 3,750,000 | Non-binding (2026–2028) | 6 / 12–18 mo | Standard industrial servos |
+| Servo motors | `shared` | 4,545,000 | 450–1,800 | 6 / 18 mo | Standard industrial servos. China makes nearly 95% of permanent magnets |
+| Controllers | `shared` | 3,750,000 | Non-binding (2026–2028) | 6 / 12–18 mo | Standard industrial servos |
 | Final assembly | `dedicated` | 70,000–160,000 | 70–160 | 6–9 / 24+ mo (6–10 retrofit) | Auto-plant retrofitting in West |
+
+**Which other parts could bind?**
+
+* **Motors and magnets** are now in the model. They almost never limit world output, but they bind first for makers outside China if China withholds components.
+* **Batteries** are left out. Even the low ceiling, 100 million humanoids a year, is about 40 times the 2035 shipments in a fast run (90% point).
+* **Sensors and controllers** are left out. Their gross ceilings of 1.25 and 3.75 million are above median shipments in 2035. A fast run would need sensor output to grow about 2.2-fold in nine years, against the 40% a year in `supply_chain_capacity.csv`.
+* **AI chips and memory** are left out because no figure for robots was found. Press reports describe tight memory supply and low priority for robot chips at foundries, so this is a gap.
 
 **Substitution is a cost/capability penalty, not always a hard wall.** Treating reducers, roller screws, or dexterous hands as strictly non-substitutable understates potential supply during a demand shock. Chinese entrants (Shuanglin, Wuzhou Xinchun, Xinjian Transmission, Leaderdrive, Zhejiang Laifu) are already cutting unit prices sharply and expanding lines (Epoch AI baseline floor: 2× reducer capacity by 2028, 4× by 2030, i.e., ~41%/yr; up to 10–30× under a demand shock).
 

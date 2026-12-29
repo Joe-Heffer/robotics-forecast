@@ -19,6 +19,7 @@ from . import (
     analysis,
     assumptions,
     baseline,
+    calibration,
     causal,
     decision,
     explorer,
@@ -123,6 +124,7 @@ LIMIT_META = [
     ("reducers", "Reducers", "lim-reducers"),
     ("roller_screws", "Roller screws", "lim-roller_screws"),
     ("hands", "Hands", "lim-hands"),
+    ("motors", "Motors and magnets", "lim-motors"),
     ("export_controls", "Export controls", "lim-export_controls"),
 ]
 
@@ -723,7 +725,7 @@ def _causal_north_star_blocks(
     us_idx = causal.REGIONS.index("us")
     cost_sample = result.cost[:, :, us_idx, 0, 0]
     cost_q = _causal_quantiles_dict(cost_sample)
-    us_wage_2026 = float(register["causal"]["wage"]["value"]["us"])
+    us_wage_2026 = float(register["causal"]["wage"]["value"]["us"]["mode"])
     us_wage_g = float(register["causal"]["wage_growth"]["value"]["us"])
     wage_pts = [(y, us_wage_2026 * (1 + us_wage_g) ** (y - 2026)) for y in years]
     max_cost = max(
@@ -1044,9 +1046,9 @@ def _parity_block(result: causal.Result) -> str:
         'aria-label="Task economic parity table">'
         "<table><caption>Task parity: share of runs reaching 24-month payback</caption>"
         f"<thead><tr>{head}</tr></thead><tbody>{''.join(rendered_rows)}</tbody></table></div>"
-        "<figcaption>The model uses an average production wage for China, so "
-        "parity in coastal Chinese factories may arrive sooner than shown here. Its "
-        "regional integration costs are guesses.</figcaption></div>"
+        "<figcaption>Chinese wages range from a low estimate to the pay in "
+        "foreign-owned plants. Regional integration costs and arm prices are "
+        "guesses.</figcaption></div>"
     )
 
 
@@ -2098,6 +2100,7 @@ def render(
             lambda loops: causal.simulate(register, loops, n_causal),
             (causal.Loops(), causal.SUPPLY_ONLY),
         )
+    supply_result = calibration.widen(supply_result)
     sdl_result = sdl.simulate(register, n=n_compare)
     rel_rows = reliability.load(root / "data")
     rel_results = reliability.fit_all(
@@ -2324,11 +2327,11 @@ def render(
         yet explain early pilot orders.</li>
         <li>Reliability (<code>MTBI</code>) has no audited published time series, yet
         it drives both capability and supervision cost.</li>
-        <li>China uses an average production-staff wage, likely understating early
-        viability in coastal factories. Integration there is assumed to cost about a
-        third of the US figure, which is a guess.</li>
-        <li>Japan and South Korea are not modelled as separate robot-making regions;
-        task-level splits remain guesses.</li>
+        <li>Integration in China is assumed to cost about a third of the US figure, and
+        a fixed arm a fifth less. Both are guesses.</li>
+        <li>Japan and South Korea are modelled as makers and not as buyers. Their share
+        of output, costs and tariffs are guesses, as are
+        task-level splits.</li>
       </ul>
       <p>Full documentation: <a href="{REPO}/blob/main/docs/README.md" target="_blank"
       rel="noopener noreferrer">Vision &amp; method</a> · <a

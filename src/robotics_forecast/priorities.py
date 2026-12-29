@@ -38,6 +38,7 @@ LEADS = {
     "availability": Lead(
         _DATA, "medium", "Charging and maintenance logs from active fleets"
     ),
+    "wage": Lead(_DATA, "high", "Pay in plants that buy robots, by region"),
     "scheduled_hours": Lead(_DATA, "medium", "Shift patterns at customer sites"),
     "intervention_minutes": Lead(_RELIABILITY, "medium", "Time to clear a fault"),
     "monitoring_half_mtbi": Lead(_RELIABILITY, "medium", "Robots per supervisor"),

@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from . import baseline, causal, decision, rivals
+from . import baseline, calibration, causal, decision, rivals
 
 # Each model has a suffix, which its rows in the log add to the question's id.
 MODELS = {
@@ -162,7 +162,9 @@ def simulate(register: dict[str, Any], samples: int | None = None) -> dict[str, 
     """Runs of every model. `samples` applies to the two causal ones."""
     return {
         "baseline": baseline.run(register),
-        "supply": causal.simulate(register, causal.SUPPLY_ONLY, samples),
+        "supply": calibration.widen(
+            causal.simulate(register, causal.SUPPLY_ONLY, samples)
+        ),
         "causal": causal.simulate(register, n=samples),
     }
 

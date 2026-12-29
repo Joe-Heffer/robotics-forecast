@@ -28,7 +28,7 @@ Each can be checked once figures for 2027 are out, by about June 2028. “Chance
 | S02 | Typical `MTBI` of 8 hours or more for humanoids handling totes in 2027 (`H95` of about 25 minutes) | Customer logs or independent tests | 21% | Open |
 | S03 | At least 30 million paid autonomous hours by mobile robots in 2027 | Estimate from paid fleets and hours | 29% | Open |
 | S04 | At most 15 human minutes per operating hour, for humanoids handling totes in 2027 | Customer reports of robots per supervisor | 40% | Open |
-| S05 | A humanoid handling totes in the US pays back within 24 months in 2027 | Customer accounts or audited case studies | 12% | Open |
+| S05 | A humanoid handling totes in the US pays back within 24 months in 2027 | Customer accounts or audited case studies | 13% | Open |
 | S06 | Average humanoid production cost below US$30,000 in 2027 | Teardowns and makers’ accounts | 37% | Open |
 | S07 | Factories and warehouses in China, the US and Europe take at least 15% of humanoids shipped in 2027 | Counterpoint shipments by use | 10% | Open |
 | S08 | Factories or parts hold back worldwide humanoid output in 2027 | Lead times for reducers, screws and hands, and order backlogs | 23% | Open |
@@ -43,24 +43,24 @@ Signposts that tell us most come first. Each pair of rows takes one signpost on 
 
 | Signpost | Answer | Reliability shortfall | Slow adoption | Supply squeeze | Factory-led growth |
 | --- | --- | --- | --- | --- | --- |
-| S05 US payback | yes | 3% | 3% | 73% | 21% |
-| S05 US payback | no | 29% | 25% | 32% | 14% |
+| S05 US payback | yes | 3% | 3% | 72% | 22% |
+| S05 US payback | no | 29% | 24% | 32% | 14% |
 | S03 Paid work | yes | 8% | 6% | 64% | 22% |
-| S03 Paid work | no | 33% | 28% | 26% | 12% |
-| S02 Verified reliability | yes | 0% | 16% | 60% | 23% |
+| S03 Paid work | no | 33% | 28% | 27% | 12% |
+| S02 Verified reliability | yes | 0% | 16% | 61% | 23% |
 | S02 Verified reliability | no | 33% | 23% | 31% | 13% |
-| S04 Supervision | yes | 6% | 14% | 58% | 22% |
+| S04 Supervision | yes | 6% | 13% | 58% | 22% |
 | S04 Supervision | no | 39% | 27% | 23% | 10% |
 | S07 Share of factory and warehouse use | yes | 16% | 10% | 49% | 24% |
 | S07 Share of factory and warehouse use | no | 27% | 23% | 36% | 14% |
-| S08 Supply limits | yes | 23% | 25% | 46% | 6% |
+| S08 Supply limits | yes | 23% | 25% | 46% | 5% |
 | S08 Supply limits | no | 27% | 21% | 35% | 18% |
 | S01 Humanoid shipments | yes | 27% | 25% | 40% | 8% |
 | S01 Humanoid shipments | no | 26% | 20% | 36% | 18% |
-| S10 Funding slump | yes | 29% | 27% | 36% | 9% |
+| S10 Funding slump | yes | 29% | 26% | 36% | 9% |
 | S10 Funding slump | no | 26% | 21% | 37% | 15% |
 | S06 Production cost | yes | 26% | 18% | 42% | 13% |
-| S06 Production cost | no | 26% | 24% | 34% | 16% |
+| S06 Production cost | no | 26% | 24% | 35% | 16% |
 | S09 US tariff | yes | 26% | 22% | 37% | 15% |
 | S09 US tariff | no | 26% | 22% | 37% | 15% |
 
