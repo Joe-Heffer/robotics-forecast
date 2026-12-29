@@ -20,8 +20,11 @@ uv run robotics-forecast fit        # check the causal model against 2026
 uv run robotics-forecast diff old.yaml assumptions.yaml --model causal   # effect of changed inputs
 uv run robotics-forecast backtest   # errors in past published forecasts
 uv run robotics-forecast score      # Brier scores for resolved predictions
+uv run robotics-forecast build-site # build the static website into _site/
 uv run pytest
 ```
+
+The live website is published from `main` at [joe-heffer.github.io/robotics-forecast](https://joe-heffer.github.io/robotics-forecast/).
 
 ## Layout
 
