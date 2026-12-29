@@ -247,7 +247,8 @@
           rivals.map(function (m) { return { name: m[0].toLowerCase(), css: m[1], fan: { p50: m[2].p50 } }; })),
       ])));
     out.appendChild(el("p", {}, "The trend line has no inputs in common with the form, so it never moves. " +
-      "It supplies the published forecasts."));
+      "It supplies the published forecasts of industrial installations. The published " +
+      "forecasts of humanoid shipments come from the cost and supply model."));
     out.appendChild(details("Rival models: data table", table("Median, with 10% to 90% range",
       ["Model"].concat(SHOWN.map(String)), rivals.map(function (m) {
         return [m[0]].concat(SHOWN.map(function (y) {
