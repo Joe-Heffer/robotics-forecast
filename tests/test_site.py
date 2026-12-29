@@ -77,6 +77,10 @@ def test_site_includes_causal_sections_and_datasets(tmp_path):
         "Empirical learning rates",
         "<code>tri: 0.05 / 0.15 / 0.25</code>",
         "What the tests cover",
+        "Pooled reliability evidence",
+        "Closed-loop discovery in chemistry, materials and biology",
+        "Self-driving laboratory (V2) medians and 80% ranges by domain",
+        "9 empirical CSV",
     ):
         assert expected in page
     assert "still need broader historical S-curve backtests (issue 16)" not in page
@@ -90,6 +94,9 @@ def test_site_includes_causal_sections_and_datasets(tmp_path):
         "component_bom.csv",
         "supply_chain_capacity.csv",
         "capability_benchmarks.csv",
+        "interventions.csv",
+        "sdl_observations.csv",
+        "sdl_economics.csv",
     ):
         assert f"data/{filename}" in page
 

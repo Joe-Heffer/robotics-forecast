@@ -24,9 +24,11 @@ from . import (
     explorer,
     history,
     priorities,
+    reliability,
     rivals,
     scenarios,
     scoring,
+    sdl,
     translate,
 )
 
@@ -66,8 +68,12 @@ PAGES = (
         "model.html",
         "Model",
         "The causal model",
-        "Capability, cost and paid work, and what holds growth back.",
-        (("causal", "Causal model"), ("bottlenecks", "Bottlenecks and drivers")),
+        "Capability, cost, paid work, bottlenecks and self-driving labs.",
+        (
+            ("causal", "Causal model"),
+            ("bottlenecks", "Bottlenecks and drivers"),
+            ("sdl", "Self-driving labs (V2)"),
+        ),
     ),
     Page(
         "scenarios.html",
@@ -223,6 +229,16 @@ DATASETS = [
         "interventions.csv",
         "Robot hours and interventions by site, with who counted them",
         "docs/pooled-mtbi.md",
+    ),
+    (
+        "sdl_observations.csv",
+        "Observed self-driving lab deployments, throughput and discovery claims",
+        "docs/self-driving-labs.md",
+    ),
+    (
+        "sdl_economics.csv",
+        "Self-driving laboratory capital, operating and assay economics",
+        "docs/self-driving-labs.md",
     ),
 ]
 
@@ -1974,6 +1990,91 @@ def _old_anchors() -> str:
     )
 
 
+def _reliability_block(results: list[dict[str, Any]]) -> str:
+    rows = []
+    for row in results:
+        lo, mid, hi = row["mtbi_2026"]
+        rows.append(
+            (
+                _text(row["case"]),
+                str(row["sites"]),
+                f"{mid:.1f} h",
+                f"{lo:.1f} – {hi:.1f} h",
+                f"{row['effective']:,.0f}",
+            )
+        )
+    ratio = reliability.movement(results)
+    verdict = (
+        "The pooled sites narrow <code>mtbi_2026</code>."
+        if reliability.settled(results)
+        else (
+            f"The medians still move by a factor of <strong>{ratio:.1f}×</strong> "
+            "across priors and site filters, so the published range for "
+            "<code>mtbi_2026</code> stays wide."
+        )
+    )
+    table = _table(
+        "Pooled 2026 MTBI estimates from published site hours and interventions",
+        ["Case", "Sites", "2026 median", "80% range", "Effective draws"],
+        rows,
+        (1, 2, 3, 4),
+    )
+    return (
+        "<h3>Pooled reliability evidence</h3>"
+        f"<p>A hierarchical pooling model combines published operating hours and "
+        f"intervention counts in <code>data/interventions.csv</code> outside the "
+        f"simulator. {verdict} "
+        f'<a href="{REPO}/blob/main/docs/pooled-mtbi.md" target="_blank" '
+        f'rel="noopener noreferrer">Full pooling notes</a>.</p>'
+        f"{table}"
+    )
+
+
+def _sdl_block(result: sdl.SDLResult) -> str:
+    summary_rows = sdl.summary(result)
+    by_key = {
+        (r["metric"], r["year"], r["domain"]): r
+        for r in summary_rows
+        if not r["sector"] and not r["bottleneck"]
+    }
+    domain_labels = {
+        "chemistry_materials": "Chemistry & materials",
+        "biology": "Biology",
+    }
+    metrics = [
+        ("lab_mtbi", "Lab MTBI (hours)", lambda v: f"{v:.1f} h"),
+        ("validated_throughput", "Validated E1 exp/week/cell", lambda v: f"{v:,.0f}"),
+        ("cost_per_experiment", "Cost per E1 exp (2026 US$)", _fmt_usd),
+    ]
+    rows = []
+    for dom in sdl.DOMAINS:
+        for key, label, fmt in metrics:
+            r26 = by_key[(key, 2026, dom)]
+            r30 = by_key[(key, 2030, dom)]
+            r35 = by_key[(key, 2035, dom)]
+            rows.append(
+                (
+                    domain_labels.get(dom, dom),
+                    label,
+                    fmt(r26["p50"]),
+                    f"{fmt(r30['p50'])} ({fmt(r30['p10'])}–{fmt(r30['p90'])})",
+                    f"{fmt(r35['p50'])} ({fmt(r35['p10'])}–{fmt(r35['p90'])})",
+                )
+            )
+    table = _table(
+        "Self-driving laboratory (V2) medians and 80% ranges by domain",
+        ["Domain", "Metric", "2026", "2030 (p10–p90)", "2035 (p10–p90)"],
+        rows,
+        (2, 3, 4),
+    )
+    return (
+        f"{table}"
+        f'<p>See <a href="{REPO}/blob/main/docs/self-driving-labs.md" '
+        f'target="_blank" rel="noopener noreferrer">self-driving labs (V2)</a> '
+        "for shifting bottlenecks, coupled hardware boosts and gate tests.</p>"
+    )
+
+
 def render(
     root: Path | str = ".",
     *,
@@ -1997,6 +2098,11 @@ def render(
             lambda loops: causal.simulate(register, loops, n_causal),
             (causal.Loops(), causal.SUPPLY_ONLY),
         )
+    sdl_result = sdl.simulate(register, n=n_compare)
+    rel_rows = reliability.load(root / "data")
+    rel_results = reliability.fit_all(
+        register, rel_rows, n=min(reliability.DRAWS, max(2_000, n_causal))
+    )
     humanoid_models = {
         rivals.TREND: _quantiles_dict(base_runs["humanoid"]),
         rivals.SUPPLY: _causal_quantiles_dict(supply_result.humanoid_shipments),
@@ -2117,10 +2223,21 @@ def render(
       {_binding_block(causal_result)}
       {_parity_block(causal_result)}
       {sens_html}
+      {_reliability_block(rel_results)}
+    </section>
+"""
+    sections["sdl"] = f"""    <section id="sdl">
+      <p class="section-kicker">04 · Self-driving labs (V2)</p>
+      <h2>Closed-loop discovery in chemistry, materials and biology</h2>
+      <p>The V2 submodel tracks self-driving laboratories (SDLs) separately from
+      factory humanoids, modelling lab reliability (<code>MTBI</code>), validated
+      experimental throughput and cost per experiment across chemistry, materials
+      and biology through 2035.</p>
+      {_sdl_block(sdl_result)}
     </section>
 """
     sections["policy"] = f"""    <section id="policy">
-      <p class="section-kicker">05 · Model structure &amp; policy</p>
+      <p class="section-kicker">06 · Model structure &amp; policy</p>
       <h2>Switching loops and trade regimes one at a time</h2>
       <p>Each case below re-runs the causal model with the exact same random draws,
       changing one feedback loop or policy regime. A change counts as
@@ -2131,7 +2248,7 @@ def render(
     </section>
 """
     sections["scenarios"] = f"""    <section id="scenarios">
-      <p class="section-kicker">04 · Scenarios</p>
+      <p class="section-kicker">05 · Scenarios</p>
       <h2>Which future are we heading for, and how would we know?</h2>
       <p>Rules sort every causal run into one of four scenarios, so the shares add up
       to 100%. <strong>They hold only if the causal model is right</strong>, and most
@@ -2140,7 +2257,7 @@ def render(
     </section>
 """
     sections["explore"] = f"""    <section id="explore">
-      <p class="section-kicker">06 · Assumption Explorer</p>
+      <p class="section-kicker">07 · Assumption Explorer</p>
       <h2>Change an assumption and see what moves</h2>
       <p>Pick a value for any input and the project’s own Python model runs again in
       your browser, {explorer.RUNS:,} times. Inputs left alone keep their full range.
@@ -2149,7 +2266,7 @@ def render(
     </section>
 """
     sections["predictions"] = f"""    <section id="predictions">
-      <p class="section-kicker">07 · Track record</p>
+      <p class="section-kicker">08 · Track record</p>
       <h2>Publicly falsifiable predictions</h2>
       <p>{record_text} Claude, an AI model, set the first forecasts on 29 December
       2026 by judgement, with the simulations as a guide for some. Where a model can
@@ -2162,7 +2279,7 @@ def render(
     </section>
 """
     sections["backtest"] = f"""    <section id="backtest">
-      <p class="section-kicker">08 · Backtest</p>
+      <p class="section-kicker">09 · Backtest</p>
       <h2>How accurate were past published forecasts?</h2>
       <p>Before trusting a complex model on 2030–2035, it must beat simpler baselines
       on historical data. Below is the IFR’s 2022 industrial robot vintage, followed
@@ -2181,11 +2298,11 @@ def render(
     </section>
 """
     sections["inputs"] = f"""    <section id="inputs">
-      <p class="section-kicker">09 · Assumptions &amp; empirical data</p>
+      <p class="section-kicker">10 · Assumptions &amp; empirical data</p>
       <h2>Inputs, provenance and validated datasets</h2>
       <p>Every assumption is labelled <code>measured</code>, <code>estimated</code> or
-      <code>guess</code>, and validated in CI alongside six empirical CSV datasets.
-      Anyone can <a href="{REPO}/blob/main/CONTRIBUTING.md" target="_blank"
+      <code>guess</code>, and validated in CI alongside {len(DATASETS)} empirical CSV
+      datasets. Anyone can <a href="{REPO}/blob/main/CONTRIBUTING.md" target="_blank"
       rel="noopener noreferrer">challenge an entry</a>. The <a
       href="{REPO}/blob/main/docs/open-unknowns.md" target="_blank" rel="noopener
       noreferrer">open unknowns</a> are the guesses that matter most.</p>
@@ -2196,11 +2313,12 @@ def render(
     </section>
 """
     sections["method"] = f"""    <section id="method">
-      <p class="section-kicker">10 · Method &amp; limits</p>
+      <p class="section-kicker">11 · Method &amp; limits</p>
       <h2>Rival models, known faults and documentation</h2>
       <p>The project maintains a ladder of competing models: a trend-line baseline, a
-      supply-and-cost-only model, and the full causal model with feedback loops. Known
-      limitations of the current causal V1 model include:</p>
+      cost-and-supply-only model, the full causal V1 model with feedback loops, and
+      the V2 self-driving laboratories submodel. Known limitations of the current
+      causal V1 model include:</p>
       <ul class="clean-list">
         <li>2026 shipments are imposed from observation because payback alone does not
         yet explain early pilot orders.</li>
@@ -2217,13 +2335,31 @@ def render(
       href="{REPO}/blob/main/docs/causal-model.md" target="_blank" rel="noopener
       noreferrer">Causal model design</a> · <a
       href="{REPO}/blob/main/docs/causal-results.md" target="_blank" rel="noopener
-      noreferrer">First causal results</a> · <a
+      noreferrer">Causal model results</a> · <a
+      href="{REPO}/blob/main/docs/self-driving-labs.md" target="_blank" rel="noopener
+      noreferrer">Self-driving labs (V2)</a> · <a
       href="{REPO}/blob/main/docs/empirical-data.md" target="_blank" rel="noopener
       noreferrer">Empirical data sources</a> · <a
       href="{REPO}/blob/main/docs/capability-benchmarks.md" target="_blank"
       rel="noopener noreferrer">Capability benchmarks</a> · <a
-      href="{REPO}/blob/main/docs/self-driving-labs.md" target="_blank" rel="noopener
-      noreferrer">Self-driving labs plan</a>.</p>
+      href="{REPO}/blob/main/docs/pooled-mtbi.md" target="_blank" rel="noopener
+      noreferrer">Pooled MTBI</a> · <a
+      href="{REPO}/blob/main/docs/cost-time-trend.md" target="_blank" rel="noopener
+      noreferrer">Cost time trend</a> · <a
+      href="{REPO}/blob/main/docs/elicitation.md" target="_blank" rel="noopener
+      noreferrer">Elicitation plan</a> · <a
+      href="{REPO}/blob/main/docs/decision-rule.md" target="_blank" rel="noopener
+      noreferrer">Decision rule</a> · <a
+      href="{REPO}/blob/main/docs/decision-record.md" target="_blank" rel="noopener
+      noreferrer">Decision record</a> · <a
+      href="{REPO}/blob/main/docs/backtest-results.md" target="_blank" rel="noopener
+      noreferrer">Backtest results</a> · <a
+      href="{REPO}/blob/main/docs/open-unknowns.md" target="_blank" rel="noopener
+      noreferrer">Open unknowns</a> · <a
+      href="{REPO}/blob/main/docs/red-team-checklist.md" target="_blank" rel="noopener
+      noreferrer">Red-team checklist</a> · <a
+      href="{REPO}/blob/main/docs/release-memos.md" target="_blank" rel="noopener
+      noreferrer">Release memos</a>.</p>
     </section>
 """
     hero = f"""  <div class="hero">
