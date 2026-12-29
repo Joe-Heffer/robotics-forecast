@@ -184,6 +184,49 @@ def test_policies_act_in_the_expected_direction(register, default):
         causal.draw(register, 2, {"nonsense": 1})
 
 
+def test_component_controls_cap_makers_outside_china():
+    assembly = np.array([[50.0, 30.0, 10.0]])
+    components = np.array([[100.0, 100.0, 100.0]])
+    share = np.array([[0.5, 0.5, 0.8]])
+    load, ordered = np.array([[100.0, 50.0, 100.0]]), np.array([[100.0]])
+    # Hands are scarcest: 20 are made outside China, enough for 20 robots.
+    usable, held = causal.open_to_west(
+        assembly, components, share, np.array([[1.0]]), load, ordered
+    )
+    np.testing.assert_allclose(usable, [[50, 15, 5]])
+    assert held.all()
+    usable, held = causal.open_to_west(
+        assembly, components, share, np.array([[0.0]]), load, ordered
+    )
+    np.testing.assert_array_equal(usable, assembly)
+    assert not held.any()
+
+
+def test_decoupling_bites_harder_than_an_import_ban(register):
+    ban, both = (
+        simulate(register, n=N, overrides=causal.regime(register, name))
+        for name in ("import-ban", "decoupling")
+    )
+    for region in ("us", "europe"):
+        i = causal.REGIONS.index(region)
+        assert both.v1_units[:, :, i].sum() < ban.v1_units[:, :, i].sum()
+    named = causal.LIMITS.index("export_controls")
+    china = causal.REGIONS.index("china")
+    assert (both.binding == named).any() and not (ban.binding == named).any()
+    assert not (both.binding[:, :, china] == named).any()
+
+
+def test_parity_reports_the_first_year(default):
+    rows = analysis.parity(default)
+    assert len(rows) == 36
+    years = [row["year"] or 9999 for row in rows]
+    assert years == sorted(years)
+    for row in rows:
+        shares = list(row["shares"].values())
+        assert shares == sorted(shares)
+        assert row["year"] is None or row["shares"][row["year"]] >= 0.5
+
+
 def test_changing_one_input_leaves_other_draws_alone(register):
     a, b = causal.draw(register, 50), causal.draw(register, 50, {"mtbi_2026": 1})
     np.testing.assert_array_equal(a["service_life"], b["service_life"])
@@ -226,6 +269,7 @@ def test_cli_formats(capsys):
     rows = json.loads(capsys.readouterr().out)
     metrics = {r["metric"] for r in rows}
     assert {"mtbi", "h95", "payback", "component_ceiling", "binding_limit"} <= metrics
+    assert {"production_cost", "supervision_ratio", "parity"} <= metrics
     assert {r["year"] for r in rows} == set(range(2026, 2036))
 
     cli.main([*base, "--format", "csv", "--supply-only", "--fit"])
@@ -238,7 +282,7 @@ def test_cli_formats(capsys):
         cli.main(["simulate", "--supply-only"])
 
 
-@pytest.mark.parametrize("command", ["compare", "sensitivity", "fit"])
+@pytest.mark.parametrize("command", ["compare", "parity", "sensitivity", "fit"])
 def test_cli_reports(capsys, command):
     cli.main([command, "--assumptions", str(REGISTER), "--samples", "200"])
     assert len(capsys.readouterr().out.splitlines()) > 10

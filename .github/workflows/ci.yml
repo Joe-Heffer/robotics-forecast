@@ -24,6 +24,7 @@ jobs:
       - run: uv run robotics-forecast simulate
       - run: uv run robotics-forecast simulate --model causal
       - run: uv run robotics-forecast compare
+      - run: uv run robotics-forecast parity
       - run: uv run robotics-forecast sensitivity
       - run: uv run robotics-forecast fit
       - run: uv run robotics-forecast backtest
