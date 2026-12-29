@@ -22,7 +22,7 @@ TYPES = ("humanoid", "mobile_manipulator", "fixed_arm")
 MOBILE = TYPES[:2]
 TASKS = ("tote_handling", "palletising", "machine_tending", "kitting_assembly")
 COMPONENTS = ("reducers", "roller_screws", "hands")
-LIMITS = ("demand", "assembly", *COMPONENTS)
+LIMITS = ("demand", "assembly", *COMPONENTS, "export_controls")
 WEEKS = 52
 H95_FACTOR = -math.log(0.95)
 OTHER_USE_HOURS = 1000  # hours a year per robot; other_use_data_weight scales it
@@ -204,6 +204,27 @@ def assemble(orders, sourcing, capacity):
     return made, load
 
 
+def open_to_west(assembly, components, china_share, control, load, ordered):
+    """Assembly capacity once China withholds a share of its components.
+
+    Makers outside China can then use only the rest of the world's supply. They
+    are assumed to build the average mix of robots. Also returns the runs in
+    which this holds them below the capacity of their factories.
+    """
+    supply = components * (1 - china_share * control)
+    # Robots that supply could make, set by the scarcest component.
+    robots = np.divide(
+        supply * ordered, load, out=np.full_like(load, np.inf), where=load > 0
+    ).min(axis=1)
+    west = np.arange(len(REGIONS)) != REGIONS.index("china")
+    usable = np.where(control[:, 0] > 0, robots, np.inf)
+    west_cap = assembly[:, west].sum(axis=1)
+    scale = np.minimum(
+        1, np.divide(usable, west_cap, out=np.ones_like(west_cap), where=west_cap > 0)
+    )
+    return np.where(west, assembly * scale[:, None], assembly), scale < 1
+
+
 def _expand(capacity, load, before, limit, funding, headroom, trend_cap, lead):
     """Capacity after one more year of building.
 
@@ -335,6 +356,9 @@ def simulate(
     )
     components = np.stack(
         [one(p[f"component_capacity_2026.{c}"]) for c in COMPONENTS], axis=1
+    )
+    china_components = np.stack(
+        [one(p[f"china_component_share.{c}"]) for c in COMPONENTS], axis=1
     )
     # Component plants take two years, so next year's capacity is already settled.
     components_next = components
@@ -490,19 +514,28 @@ def simulate(
             row_wanted = v1_row_2026 * (v1_wanted[:, :, 0].sum(axis=1) / first[:, 0])
             outside = wanted_other + row_wanted
             orders = np.concatenate([v1_wanted.sum(axis=2), outside[:, None]], axis=1)
+            ordered = np.stack(
+                [v1_wanted[:, :, 0].sum(axis=1) + outside, v1_wanted[:, :, 1].sum(1)],
+                axis=1,
+            )
+            component_load = ordered @ intensity
+            controlled = np.zeros(n, bool)
             if loops.supply_limits:
-                made, load = assemble(orders, sourcing, assembly)
+                usable, controlled = open_to_west(
+                    assembly,
+                    components,
+                    china_components,
+                    one(p["component_export_control"])[:, None],
+                    component_load,
+                    ordered.sum(axis=1, keepdims=True),
+                )
+                made, load = assemble(orders, sourcing, usable)
                 filled = np.divide(
                     made.sum(axis=2), orders, out=np.ones_like(orders), where=orders > 0
                 )
             else:
                 filled = np.ones_like(orders)
                 load = (orders[:, :, None] * sourcing).sum(axis=1)
-            ordered = np.stack(
-                [v1_wanted[:, :, 0].sum(axis=1) + outside, v1_wanted[:, :, 1].sum(1)],
-                axis=1,
-            )
-            component_load = ordered @ intensity
             built = np.stack(
                 [
                     (v1_wanted[:, :, 0] * filled[:, :nr]).sum(axis=1)
@@ -533,11 +566,18 @@ def simulate(
             shipments = total[:, 0]
             tight = 2 + np.where(intensity[0] > 0, cover, 1).argmin(axis=1)
             scarce = allowed[:, 0] < 0.999
+            west = np.arange(nr) != REGIONS.index("china")
+            factories = np.where(controlled, LIMITS.index("export_controls"), 1)
+            factories_region = np.where(
+                controlled[:, None] & west, LIMITS.index("export_controls"), 1
+            )
             limit = np.where(
-                scarce[:, None], tight[:, None], np.where(filled[:, :nr] < 0.999, 1, 0)
+                scarce[:, None],
+                tight[:, None],
+                np.where(filled[:, :nr] < 0.999, factories_region, 0),
             )
             short = built[:, 0] < 0.999 * ordered[:, 0]
-            limit_world = np.where(scarce, tight, np.where(short, 1, 0))
+            limit_world = np.where(scarce, tight, np.where(short, factories, 0))
 
         delivered, trial_units = demand + pilots, trials.copy()
         delivered[:, :, :2] *= ratio[..., None]

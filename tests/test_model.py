@@ -62,7 +62,7 @@ def test_assumption_missing_value_or_source_is_rejected(tmp_path):
     missing_source = tmp_path / "missing_source.yaml"
     missing_source.write_text(
         text.replace(
-            "    source: https://www.humanoidsdaily.com/news/counterpoint-q3-2026-humanoid-shipments-agibot-ubtech\n",
+            "    source: https://counterpointresearch.com/en/insights/global-humanoid-robot-shipments-top-16000-units-in-q3-2026-as-service\n",
             "",
             1,
         ),

@@ -153,15 +153,16 @@ def compare(path: Path | str, samples: int | None) -> None:
     print("Median results. Robots in thousands, paid hours in millions.")
     print("Shift is the Kolmogorov-Smirnov distance from the default, the larger of")
     print(f"2030 and 2035. Below {analysis.MATERIAL_DISTANCE} is not material.")
-    print("Units are mobile robots for V1 uses, 2026-35. 10k is the first year in")
+    print("Units are mobile robots for V1 uses, 2026-35, and their shift is the")
+    print("largest of the three regions. 10k is the first year in")
     print("which the median passes 10,000 (- if none).\n")
     print(
         f"{'':<20}{'ships':>8}{'ships':>8}{'shift':>7}{'hours':>8}{'shift':>7}"
-        f"{'China':>7}{'units':>8}{'units':>8}{'units':>8}{'10k':>6}{'10k':>6}{'10k':>6}"
+        f"{'China':>7}{'units':>8}{'units':>8}{'units':>8}{'shift':>7}{'10k':>6}{'10k':>6}{'10k':>6}"
     )
     print(
         f"{'case':<20}{'2030':>8}{'2035':>8}{'':>7}{'2035':>8}{'':>7}"
-        f"{'share':>7}{'China':>8}{'US':>8}{'Europe':>8}{'China':>6}{'US':>6}{'Eur':>6}"
+        f"{'share':>7}{'China':>8}{'US':>8}{'Europe':>8}{'':>7}{'China':>6}{'US':>6}{'Eur':>6}"
     )
     for row in analysis.compare(assumptions.load(path), samples):
         print(
@@ -170,7 +171,27 @@ def compare(path: Path | str, samples: int | None) -> None:
             f"{row['paid_hours_2035']:>8.0f}{row['distance_hours']:>7.2f}"
             f"{row['china_share']:>7.0%}"
             + "".join(f"{row[f'{x}_units']:>8.0f}" for x in causal.REGIONS)
+            + f"{row['distance_regions']:>7.2f}"
             + "".join(f"{row[f'{x}_10k_year'] or '-':>6}" for x in causal.REGIONS)
+        )
+
+
+def parity(path: Path | str, samples: int | None, policy: str | None) -> None:
+    register = assumptions.load(path)
+    overrides = causal.regime(register, policy)
+    rows = analysis.parity(causal.simulate(register, n=samples, overrides=overrides))
+    print(f"Share of runs in which payback has reached {analysis.PARITY_MONTHS} months")
+    print("Year is when half of runs have reached it (- if not by 2035).\n")
+    years = (2028, 2030, 2032, 2035)
+    print(
+        f"{'region':<9}{'type':<20}{'task':<18}{'year':>6}"
+        + "".join(f"{year:>7}" for year in years)
+    )
+    for row in rows:
+        print(
+            f"{row['region']:<9}{row['type']:<20}{row['task']:<18}"
+            f"{row['year'] or '-':>6}"
+            + "".join(f"{row['shares'][year]:>7.0%}" for year in years)
         )
 
 
@@ -286,6 +307,7 @@ def main(argv: list[str] | None = None) -> None:
 
     for name, text in (
         ("compare", "Switch loops and policies one at a time"),
+        ("parity", "Show which tasks pay back first, by region and robot type"),
         ("sensitivity", "Rank the uncertain inputs of the causal model"),
         ("fit", "Check the causal model against 2026 and report the effect"),
     ):
@@ -311,6 +333,8 @@ def main(argv: list[str] | None = None) -> None:
                 help="Also move each fixed input by 10%% (takes about 20 seconds)",
             )
             sub.add_argument("--format", choices=reports.FORMATS, default="text")
+        if name == "parity":
+            sub.add_argument("--policy", help="Policy regime from the assumptions file")
 
     val_parser = subparsers.add_parser(
         "validate", help="Validate the inputs and check that both models run on them"
@@ -401,6 +425,11 @@ def main(argv: list[str] | None = None) -> None:
             simulate(args.assumptions)
     elif args.command == "compare":
         compare(args.assumptions, args.samples)
+    elif args.command == "parity":
+        try:
+            parity(args.assumptions, args.samples, args.policy)
+        except ValueError as error:
+            parser.error(str(error))
     elif args.command == "sensitivity":
         sensitivity(
             args.assumptions, args.samples, args.top, args.format, args.by, args.fixed

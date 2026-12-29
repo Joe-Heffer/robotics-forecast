@@ -14,6 +14,7 @@ uv run robotics-forecast validate   # check inputs, sources and references
 uv run robotics-forecast simulate   # baseline quantiles
 uv run robotics-forecast simulate --model causal   # causal model (add --help for options)
 uv run robotics-forecast compare    # switch loops and policies one at a time
+uv run robotics-forecast parity     # which tasks pay back first, and where
 uv run robotics-forecast sensitivity   # rank the uncertain inputs and where to find evidence
 uv run robotics-forecast fit        # check the causal model against 2026
 uv run robotics-forecast diff old.yaml assumptions.yaml --model causal   # effect of changed inputs
@@ -33,7 +34,7 @@ uv run pytest
 | `backtests/` | Past series, published forecasts and what happened |
 | `forecasts/` | Append-only prediction log and resolutions |
 | `scenarios/` | Narratives drawn from simulation runs (empty for now) |
-| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [decision rule](docs/decision-rule.md), [backtest results](docs/backtest-results.md) |
+| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md), [decision rule](docs/decision-rule.md), [backtest results](docs/backtest-results.md) |
 
 ## Rules
 

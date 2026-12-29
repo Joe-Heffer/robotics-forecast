@@ -10,6 +10,7 @@ from .assumptions import sample_distribution, values
 from .causal import COMPONENTS, LIMITS, MOBILE, REGIONS, TASKS, TYPES, YEARS, Loops
 
 MATERIAL_DISTANCE = 0.1  # smallest Kolmogorov-Smirnov distance that counts
+PARITY_MONTHS = 24  # payback at which a task counts as having reached parity
 QUANTILES = (0.1, 0.5, 0.9)
 Row = dict[str, Any]
 
@@ -51,6 +52,32 @@ def binding_shares(binding: np.ndarray) -> np.ndarray:
     return np.stack([(binding == i).mean(axis=0) for i in range(len(LIMITS))], axis=-1)
 
 
+def parity(result: causal.Result) -> list[Row]:
+    """When each robot type first pays back on each task, earliest first.
+
+    `year` is the first year by which at least half of runs have reached parity,
+    or None. Runs count from their first year, even if payback later lengthens.
+    """
+    reached = np.logical_or.accumulate(result.payback <= PARITY_MONTHS, axis=1)
+    shares = reached.mean(axis=0)
+    rows = []
+    for r, t, k in np.ndindex(shares.shape[1:]):
+        path = shares[:, r, t, k]
+        half = np.flatnonzero(path >= 0.5)
+        rows.append(
+            {
+                "region": REGIONS[r],
+                "type": TYPES[t],
+                "task": TASKS[k],
+                "year": YEARS[half[0]] if len(half) else None,
+                "shares": {year: float(x) for year, x in zip(YEARS, path, strict=True)},
+            }
+        )
+    return sorted(
+        rows, key=lambda row: (row["year"] or 9999, -sum(row["shares"].values()))
+    )
+
+
 def summary(result: causal.Result) -> list[Row]:
     """Every output as tidy rows. An empty quantile means it never pays back."""
     region, kind, task = ("region", REGIONS), ("type", TYPES), ("task", TASKS)
@@ -81,6 +108,19 @@ def summary(result: causal.Result) -> list[Row]:
         *_rows("production_cost", "US$", r.production_cost, [("type", MOBILE)]),
         *_rows("component_ceiling", "thousand humanoids", component_ceiling(r), []),
         *_rows("funding", "index, 2026 = 1", r.funding, []),
+    ]
+    rows += [
+        {
+            "metric": "parity",
+            "year": year,
+            "unit": "share of runs",
+            "region": row["region"],
+            "type": row["type"],
+            "task": row["task"],
+            "share": share,
+        }
+        for row in parity(r)
+        for year, share in row["shares"].items()
     ]
     places = [("world", r.binding_world)]
     places += [(name, r.binding[:, :, i]) for i, name in enumerate(REGIONS)]
@@ -132,6 +172,7 @@ def compare(register: dict[str, Any], n: int | None = None) -> list[Row]:
         )
         kept = {
             "ships": r.humanoid_shipments,
+            "regions": _mobile(r).sum(axis=1),
             "hours": r.paid_hours[..., : len(MOBILE)].sum(axis=(2, 3)),
         }
         base = base or kept
@@ -148,6 +189,10 @@ def compare(register: dict[str, Any], n: int | None = None) -> list[Row]:
             ),
             "distance_hours": max(
                 distance(kept["hours"][:, y], base["hours"][:, y]) for y in (4, -1)
+            ),
+            "distance_regions": max(
+                distance(kept["regions"][:, i], base["regions"][:, i])
+                for i in range(len(REGIONS))
             ),
             "china_share": float(np.median(total[:, 0] / total.sum(axis=1))),
         }
