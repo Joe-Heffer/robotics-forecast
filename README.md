@@ -60,7 +60,7 @@ The live website is published from `main` at [joe-heffer.github.io/robotics-fore
 
 ## Contributing
 
-Outside criticism is welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to challenge an assumption and see its effect. The [Assumption Explorer](https://joe-heffer.github.io/robotics-forecast/#explore) runs the model in a browser with nothing to install.
+Outside criticism is welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to challenge an assumption and see its effect. The [Assumption Explorer](https://joe-heffer.github.io/robotics-forecast/explorer.html) runs the model in a browser with nothing to install.
 
 ## Licence
 

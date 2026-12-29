@@ -11,7 +11,7 @@ import re
 from concurrent.futures import ThreadPoolExecutor
 from html import escape
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 import numpy as np
 
@@ -32,6 +32,72 @@ from . import (
 
 REPO = "https://github.com/Joe-Heffer/robotics-forecast"
 SITE_URL = "https://joe-heffer.github.io/robotics-forecast/"
+
+# Set the theme before the first paint, so that it does not flash between pages.
+THEME_SCRIPT = (
+    'document.documentElement.classList.add("js");'
+    'try{var t=localStorage.getItem("rf-theme");'
+    'if(t==="light"||t==="dark")'
+    'document.documentElement.setAttribute("data-theme",t)}catch(e){}'
+)
+
+
+class Page(NamedTuple):
+    file: str
+    nav: str
+    title: str
+    summary: str
+    sections: tuple[tuple[str, str], ...]
+
+    @property
+    def href(self) -> str:
+        return "./" if self.file == "index.html" else self.file
+
+
+PAGES = (
+    Page(
+        "index.html",
+        "Overview",
+        "How fast will advanced robots arrive?",
+        "Headline forecasts for humanoid and industrial robots.",
+        (("forecasts", "Headline forecasts"),),
+    ),
+    Page(
+        "model.html",
+        "Model",
+        "The causal model",
+        "Capability, cost and paid work, and what holds growth back.",
+        (("causal", "Causal model"), ("bottlenecks", "Bottlenecks and drivers")),
+    ),
+    Page(
+        "scenarios.html",
+        "Scenarios",
+        "Scenarios and policy",
+        "Four possible futures, their signposts, and the effect of trade policy.",
+        (("scenarios", "Scenarios"), ("policy", "Loops and policy")),
+    ),
+    Page(
+        "explorer.html",
+        "Explorer",
+        "Assumption Explorer",
+        "Change an input and run the model again in your browser.",
+        (("explore", "Explorer"),),
+    ),
+    Page(
+        "track-record.html",
+        "Track record",
+        "Track record",
+        "Dated predictions, and tests of past forecasts.",
+        (("predictions", "Predictions"), ("backtest", "Backtest")),
+    ),
+    Page(
+        "inputs.html",
+        "Inputs and method",
+        "Inputs and method",
+        "Every assumption and dataset, the model’s known faults and the documents.",
+        (("inputs", "Assumptions and data"), ("method", "Method and limits")),
+    ),
+)
 
 # Chart geometry (wide & compact variants)
 W, H, LEFT, RIGHT, TOP, BOTTOM = 720, 320, 66, 22, 18, 34
@@ -1349,7 +1415,7 @@ def _explorer_block(register: dict[str, Any]) -> str:
     )
     return f"""<p class="no-js">The explorer needs JavaScript. Without it, change
       <code>assumptions.yaml</code> and run <code>robotics-forecast simulate --model
-      causal</code>. The charts elsewhere on this page show the default results.</p>
+      causal</code>. The charts on the other pages show the default results.</p>
       <form id="explorer-form" class="explorer-card js-only">
         <div class="field-grid">{"".join(fields)}</div>
         <div class="explorer-actions">
@@ -1839,13 +1905,73 @@ def _assumptions_block(register: dict[str, Any]) -> str:
     return bar + controls + "".join(boxes) + empty
 
 
+def _nav(current: str) -> str:
+    items = []
+    for page in PAGES:
+        here = ' aria-current="page"' if page.file == current else ""
+        items.append(f'<li><a href="{page.href}"{here}>{escape(page.nav)}</a></li>')
+    return f'<nav aria-label="Pages"><ul>{"".join(items)}</ul></nav>'
+
+
+def _contents(page: Page) -> str:
+    """Links to the sections of a page that has more than one."""
+    if len(page.sections) < 2:
+        return ""
+    links = "".join(
+        f'<li><a href="#{anchor}">{escape(label)}</a></li>'
+        for anchor, label in page.sections
+    )
+    return f'<nav class="contents" aria-label="On this page"><ul>{links}</ul></nav>'
+
+
+def _pager(index: int) -> str:
+    links = []
+    for step, rel, word in ((-1, "prev", "Previous"), (1, "next", "Next")):
+        if 0 <= index + step < len(PAGES):
+            page = PAGES[index + step]
+            links.append(
+                f'<a class="pager-{rel}" rel="{rel}" href="{page.href}">'
+                f"<span>{word}</span>{escape(page.nav)}</a>"
+            )
+    return (
+        f'<nav class="pager" aria-label="Previous and next page">{"".join(links)}</nav>'
+    )
+
+
+def _guide() -> str:
+    """Cards on the home page that say what each other page holds."""
+    cards = "".join(
+        f'<li><a href="{page.href}"><strong>{escape(page.nav)}</strong>'
+        f"<span>{escape(page.summary)}</span></a></li>"
+        for page in PAGES[1:]
+    )
+    return (
+        '<section id="guide"><h2>Explore the forecast</h2>'
+        f'<ul class="guide">{cards}</ul></section>'
+    )
+
+
+def _old_anchors() -> str:
+    """Send links into the former single page to the page that now has them."""
+    moved = {anchor: page.file for page in PAGES[1:] for anchor, _ in page.sections}
+    return (
+        "<script>(function () {"
+        f"var moved = {json.dumps(moved)};"
+        "var id = location.hash.slice(1);"
+        "if (Object.prototype.hasOwnProperty.call(moved, id)) "
+        'location.replace(moved[id] + "#" + id);'
+        "})();</script>"
+    )
+
+
 def render(
     root: Path | str = ".",
     *,
     causal_samples: int | None = None,
     compare_samples: int | None = None,
     backtest_draws: int | None = None,
-) -> str:
+) -> dict[str, str]:
+    """Return each page of the site, keyed by file name."""
     root = Path(root)
     register = assumptions.load(root / "assumptions.yaml")
     n_causal = causal_samples or int(register["causal_samples"])
@@ -1943,87 +2069,154 @@ def render(
     }
     sens_html, sens_payload = _sensitivity_block(sens_rows)
     policy_html, cases_payload = _policy_block(compare_rows, register, n_compare)
-    site_data = json.dumps(
-        {
-            "sensitivity": sens_payload,
-            "cases": cases_payload,
-            "explorer": explorer_payload,
-        },
-        separators=(",", ":"),
-    ).replace("</", "<\\/")
 
-    style = (Path(__file__).parent / "site.css").read_text(encoding="utf-8")
-    script = "\n".join(
-        (Path(__file__).parent / name).read_text(encoding="utf-8")
-        for name in ("site.js", "explorer.js")
-    )
-    fonts_url = (
-        "https://fonts.googleapis.com/css2?"
-        "family=IBM+Plex+Mono:wght@400;500&"
-        "family=IBM+Plex+Sans:wght@400;500;600&"
-        "family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap"
-    )
-    favicon = (
-        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'"
-        "%20viewBox='0%200%2032%2032'%3E"
-        "%3Crect%20width='32'%20height='32'%20rx='6'%20fill='%230f766e'/%3E"
-        "%3Cpath%20d='M7%2022l6-7%205%203%207-9'%20fill='none'%20stroke='%23fff'"
-        "%20stroke-width='3'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E"
-        "%3C/svg%3E"
-    )
-
-    return f"""<!doctype html>
-<html lang="en-GB">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>Robotics Forecast — How fast will advanced robots arrive?</title>
-<meta name="description" content="An open causal forecast of humanoid and industrial
-robotics through 2035, with inputs, bottlenecks, policy regimes, backtests and a
-public prediction log.">
-<meta property="og:title" content="Robotics Forecast">
-<meta property="og:description" content="Open baseline and causal V1 forecasts of
-robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
-<meta property="og:type" content="website">
-<meta property="og:url" content="{SITE_URL}">
-<link rel="icon" type="image/svg+xml" href="{favicon}">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="{fonts_url}" rel="stylesheet">
-<style>{style}</style>
-</head>
-<body>
-<a class="skip" href="#main">Skip to content</a>
-
-<header class="topbar">
-  <div class="topbar-inner">
-    <a class="brand" href="#top">Robotics Forecast</a>
-    <nav aria-label="Sections">
-      <ul>
-        <li><a href="#forecasts">Forecasts</a></li>
-        <li><a href="#causal">Causal model</a></li>
-        <li><a href="#bottlenecks">Bottlenecks</a></li>
-        <li><a href="#policy">Policy</a></li>
-        <li><a href="#scenarios">Scenarios</a></li>
-        <li><a href="#explore">Explore</a></li>
-        <li><a href="#predictions">Predictions</a></li>
-        <li><a href="#backtest">Backtest</a></li>
-        <li><a href="#inputs">Inputs &amp; data</a></li>
-        <li><a href="#method">Method</a></li>
+    sections = {}
+    sections["forecasts"] = f"""    <section id="forecasts">
+      <p class="section-kicker">01 · Headline forecasts</p>
+      <h2>Humanoid and industrial robot volumes</h2>
+      <p>The published median for humanoid shipments rises from
+      {_num(humanoid[2026][1])} in 2026 to {_num(humanoid[2035][1])} in 2035, with an
+      80% range running from {_num(humanoid[2035][0])} to {_num(humanoid[2035][2])}.
+      The trend line gives {_num(trend[2035][1])} ({_num(trend[2035][0])} to
+      {_num(trend[2035][2])}). On past series, ranges from both kinds of model were
+      often too narrow.</p>
+      {_humanoid_chart_block(humanoid_models, past_humanoid)}
+      {_industrial_chart_block(industrial_base, past_industrial)}
+    </section>
+"""
+    sections["causal"] = f"""    <section id="causal">
+      <p class="section-kicker">02 · Causal model V1</p>
+      <h2>Beyond shipments: capability, cost and paid work</h2>
+      <p>Shipment totals mix factory work with research, entertainment, demonstrations
+      and homes. The causal model tracks North Star metrics for factories and
+      warehouses in China, the US and Europe (V1 scope): mean time between
+      interventions (<code>MTBI</code>), cost per human-equivalent useful hour, and
+      paid autonomous robot-hours.</p>
+      {_causal_north_star_blocks(causal_result, robot_cost, register)}
+      {_causal_diagram()}
+    </section>
+"""
+    sections["bottlenecks"] = f"""    <section id="bottlenecks">
+      <p class="section-kicker">03 · Bottlenecks, parity &amp; drivers</p>
+      <h2>What holds growth back, where robots pay back first, and what matters
+      most</h2>
+      <p>Supply limits bind in most causal runs from 2028 onwards. Meanwhile, higher
+      wages mean mobile robots reach 24-month payback years earlier in the US and
+      Europe than in China—though kitting and assembly lag simpler material-handling
+      tasks.</p>
+      {_binding_block(causal_result)}
+      {_parity_block(causal_result)}
+      {sens_html}
+    </section>
+"""
+    sections["policy"] = f"""    <section id="policy">
+      <p class="section-kicker">05 · Model structure &amp; policy</p>
+      <h2>Switching loops and trade regimes one at a time</h2>
+      <p>Each case below re-runs the causal model with the exact same random draws,
+      changing one feedback loop or policy regime. A change counts as
+      <strong>material</strong> if its Kolmogorov–Smirnov distance from the default
+      reaches {analysis.MATERIAL_DISTANCE:.2f} or more on shipments or paid hours in
+      2030 or 2035.</p>
+      {policy_html}
+    </section>
+"""
+    sections["scenarios"] = f"""    <section id="scenarios">
+      <p class="section-kicker">04 · Scenarios</p>
+      <h2>Which future are we heading for, and how would we know?</h2>
+      <p>Rules sort every causal run into one of four scenarios, so the shares add up
+      to 100%. <strong>They hold only if the causal model is right</strong>, and most
+      of its inputs are guesses. Each signpost can be checked by about June 2028.</p>
+      {_scenarios_block(summary)}
+    </section>
+"""
+    sections["explore"] = f"""    <section id="explore">
+      <p class="section-kicker">06 · Assumption Explorer</p>
+      <h2>Change an assumption and see what moves</h2>
+      <p>Pick a value for any input and the project’s own Python model runs again in
+      your browser, {explorer.RUNS:,} times. Inputs left alone keep their full range.
+      Nothing you choose is sent anywhere.</p>
+      {_explorer_block(register)}
+    </section>
+"""
+    sections["predictions"] = f"""    <section id="predictions">
+      <p class="section-kicker">07 · Track record</p>
+      <h2>Publicly falsifiable predictions</h2>
+      <p>{record_text} Claude, an AI model, set the first forecasts on 29 December
+      2026 by judgement, with the simulations as a guide for some. Where a model can
+      answer a question, its own figure is logged and scored separately. The trend line
+      rests on guessed growth rates. The <a
+      href="{REPO}/blob/main/forecasts/predictions.csv" target="_blank" rel="noopener
+      noreferrer">prediction log</a> is strictly append-only.</p>
+      {_calibration_chart(predictions, resolutions)}
+      {_predictions_block(predictions, resolutions, scores, topics)}
+    </section>
+"""
+    sections["backtest"] = f"""    <section id="backtest">
+      <p class="section-kicker">08 · Backtest</p>
+      <h2>How accurate were past published forecasts?</h2>
+      <p>Before trusting a complex model on 2030–2035, it must beat simpler baselines
+      on historical data. Below is the IFR’s 2022 industrial robot vintage, followed
+      by a seven-domain historical backtest suite and rival model tournament covering
+      industrial robots, solar PV, Li-ion batteries, commercial drones, DNA
+      sequencing, fuel-cell cars, and solar thermal power.</p>
+      {
+        _backtest_block(
+            backtest,
+            bt_winners,
+            bt_published,
+            bt_learning,
+            assumed_learning_rate,
+        )
+    }
+    </section>
+"""
+    sections["inputs"] = f"""    <section id="inputs">
+      <p class="section-kicker">09 · Assumptions &amp; empirical data</p>
+      <h2>Inputs, provenance and validated datasets</h2>
+      <p>Every assumption is labelled <code>measured</code>, <code>estimated</code> or
+      <code>guess</code>, and validated in CI alongside six empirical CSV datasets.
+      Anyone can <a href="{REPO}/blob/main/CONTRIBUTING.md" target="_blank"
+      rel="noopener noreferrer">challenge an entry</a>. The <a
+      href="{REPO}/blob/main/docs/open-unknowns.md" target="_blank" rel="noopener
+      noreferrer">open unknowns</a> are the guesses that matter most.</p>
+      <h3>Empirical datasets</h3>
+      {_datasets_block(root)}
+      <h3>Assumptions register</h3>
+      {_assumptions_block(register)}
+    </section>
+"""
+    sections["method"] = f"""    <section id="method">
+      <p class="section-kicker">10 · Method &amp; limits</p>
+      <h2>Rival models, known faults and documentation</h2>
+      <p>The project maintains a ladder of competing models: a trend-line baseline, a
+      supply-and-cost-only model, and the full causal model with feedback loops. Known
+      limitations of the current causal V1 model include:</p>
+      <ul class="clean-list">
+        <li>2026 shipments are imposed from observation because payback alone does not
+        yet explain early pilot orders.</li>
+        <li>Reliability (<code>MTBI</code>) has no audited published time series, yet
+        it drives both capability and supervision cost.</li>
+        <li>China uses an average production-staff wage and the same integration cost
+        as the US and Europe, likely understating early viability in coastal
+        factories.</li>
+        <li>Japan and South Korea are not modelled as separate robot-making regions;
+        task-level splits remain guesses.</li>
       </ul>
-    </nav>
-    <div class="topbar-actions">
-      <button id="theme-toggle" class="theme-toggle js-only" type="button">Dark
-      mode</button>
-      <a class="repo-link" href="{REPO}" target="_blank" rel="noopener
-      noreferrer">GitHub</a>
-    </div>
-  </div>
-</header>
-
-<div id="top" class="wrap">
-  <div class="hero">
+      <p>Full documentation: <a href="{REPO}/blob/main/docs/README.md" target="_blank"
+      rel="noopener noreferrer">Vision &amp; method</a> · <a
+      href="{REPO}/blob/main/docs/causal-model.md" target="_blank" rel="noopener
+      noreferrer">Causal model design</a> · <a
+      href="{REPO}/blob/main/docs/causal-results.md" target="_blank" rel="noopener
+      noreferrer">First causal results</a> · <a
+      href="{REPO}/blob/main/docs/empirical-data.md" target="_blank" rel="noopener
+      noreferrer">Empirical data sources</a> · <a
+      href="{REPO}/blob/main/docs/capability-benchmarks.md" target="_blank"
+      rel="noopener noreferrer">Capability benchmarks</a> · <a
+      href="{REPO}/blob/main/docs/self-driving-labs.md" target="_blank" rel="noopener
+      noreferrer">Self-driving labs plan</a>.</p>
+    </section>
+"""
+    hero = f"""  <div class="hero">
     <h1>How fast will advanced robots arrive?</h1>
     <p class="lede">An open forecast of humanoid and mobile manipulator deployment in
     factories and warehouses to 2035—with every assumption, bottleneck, policy regime,
@@ -2068,151 +2261,96 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
     </ul>
   </div>
 
-  <main id="main">
-    <section id="forecasts">
-      <p class="section-kicker">01 · Headline forecasts</p>
-      <h2>Humanoid and industrial robot volumes</h2>
-      <p>The published median for humanoid shipments rises from
-      {_num(humanoid[2026][1])} in 2026 to {_num(humanoid[2035][1])} in 2035, with an
-      80% range running from {_num(humanoid[2035][0])} to {_num(humanoid[2035][2])}.
-      The trend line gives {_num(trend[2035][1])} ({_num(trend[2035][0])} to
-      {_num(trend[2035][2])}). On past series, ranges from both kinds of model were
-      often too narrow.</p>
-      {_humanoid_chart_block(humanoid_models, past_humanoid)}
-      {_industrial_chart_block(industrial_base, past_industrial)}
-    </section>
-
-    <section id="causal">
-      <p class="section-kicker">02 · Causal model V1</p>
-      <h2>Beyond shipments: capability, cost and paid work</h2>
-      <p>Shipment totals mix factory work with research, entertainment, demonstrations
-      and homes. The causal model tracks North Star metrics for factories and
-      warehouses in China, the US and Europe (V1 scope): mean time between
-      interventions (<code>MTBI</code>), cost per human-equivalent useful hour, and
-      paid autonomous robot-hours.</p>
-      {_causal_north_star_blocks(causal_result, robot_cost, register)}
-      {_causal_diagram()}
-    </section>
-
-    <section id="bottlenecks">
-      <p class="section-kicker">03 · Bottlenecks, parity &amp; drivers</p>
-      <h2>What holds growth back, where robots pay back first, and what matters
-      most</h2>
-      <p>Supply limits bind in most causal runs from 2028 onwards. Meanwhile, higher
-      wages mean mobile robots reach 24-month payback years earlier in the US and
-      Europe than in China—though kitting and assembly lag simpler material-handling
-      tasks.</p>
-      {_binding_block(causal_result)}
-      {_parity_block(causal_result)}
-      {sens_html}
-    </section>
-
-    <section id="policy">
-      <p class="section-kicker">04 · Model structure &amp; policy</p>
-      <h2>Switching loops and trade regimes one at a time</h2>
-      <p>Each case below re-runs the causal model with the exact same random draws,
-      changing one feedback loop or policy regime. A change counts as
-      <strong>material</strong> if its Kolmogorov–Smirnov distance from the default
-      reaches {analysis.MATERIAL_DISTANCE:.2f} or more on shipments or paid hours in
-      2030 or 2035.</p>
-      {policy_html}
-    </section>
-
-    <section id="scenarios">
-      <p class="section-kicker">05 · Scenarios</p>
-      <h2>Which future are we heading for, and how would we know?</h2>
-      <p>Rules sort every causal run into one of four scenarios, so the shares add up
-      to 100%. <strong>They hold only if the causal model is right</strong>, and most
-      of its inputs are guesses. Each signpost can be checked by about June 2028.</p>
-      {_scenarios_block(summary)}
-    </section>
-
-    <section id="explore">
-      <p class="section-kicker">06 · Assumption Explorer</p>
-      <h2>Change an assumption and see what moves</h2>
-      <p>Pick a value for any input and the project’s own Python model runs again in
-      your browser, {explorer.RUNS:,} times. Inputs left alone keep their full range.
-      Nothing you choose is sent anywhere.</p>
-      {_explorer_block(register)}
-    </section>
-
-    <section id="predictions">
-      <p class="section-kicker">07 · Track record</p>
-      <h2>Publicly falsifiable predictions</h2>
-      <p>{record_text} Claude, an AI model, set the first forecasts on 29 December
-      2026 by judgement, with the simulations as a guide for some. Where a model can
-      answer a question, its own figure is logged and scored separately. The trend line
-      rests on guessed growth rates. The <a
-      href="{REPO}/blob/main/forecasts/predictions.csv" target="_blank" rel="noopener
-      noreferrer">prediction log</a> is strictly append-only.</p>
-      {_calibration_chart(predictions, resolutions)}
-      {_predictions_block(predictions, resolutions, scores, topics)}
-    </section>
-
-    <section id="backtest">
-      <p class="section-kicker">08 · Backtest</p>
-      <h2>How accurate were past published forecasts?</h2>
-      <p>Before trusting a complex model on 2030–2035, it must beat simpler baselines
-      on historical data. Below is the IFR’s 2022 industrial robot vintage, followed
-      by a seven-domain historical backtest suite and rival model tournament covering
-      industrial robots, solar PV, Li-ion batteries, commercial drones, DNA
-      sequencing, fuel-cell cars, and solar thermal power.</p>
-      {
-        _backtest_block(
-            backtest,
-            bt_winners,
-            bt_published,
-            bt_learning,
-            assumed_learning_rate,
-        )
+"""
+    payloads = {
+        "model.html": {"sensitivity": sens_payload},
+        "scenarios.html": {"cases": cases_payload},
+        "explorer.html": {"explorer": explorer_payload},
     }
-    </section>
+    version = _version(root)
+    fonts_url = (
+        "https://fonts.googleapis.com/css2?"
+        "family=IBM+Plex+Mono:wght@400;500&"
+        "family=IBM+Plex+Sans:wght@400;500;600&"
+        "family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap"
+    )
+    favicon = (
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'"
+        "%20viewBox='0%200%2032%2032'%3E"
+        "%3Crect%20width='32'%20height='32'%20rx='6'%20fill='%230f766e'/%3E"
+        "%3Cpath%20d='M7%2022l6-7%205%203%207-9'%20fill='none'%20stroke='%23fff'"
+        "%20stroke-width='3'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E"
+        "%3C/svg%3E"
+    )
 
-    <section id="inputs">
-      <p class="section-kicker">09 · Assumptions &amp; empirical data</p>
-      <h2>Inputs, provenance and validated datasets</h2>
-      <p>Every assumption is labelled <code>measured</code>, <code>estimated</code> or
-      <code>guess</code>, and validated in CI alongside six empirical CSV datasets.
-      Anyone can <a href="{REPO}/blob/main/CONTRIBUTING.md" target="_blank"
-      rel="noopener noreferrer">challenge an entry</a>. The <a
-      href="{REPO}/blob/main/docs/open-unknowns.md" target="_blank" rel="noopener
-      noreferrer">open unknowns</a> are the guesses that matter most.</p>
-      <h3>Empirical datasets</h3>
-      {_datasets_block(root)}
-      <h3>Assumptions register</h3>
-      {_assumptions_block(register)}
-    </section>
+    pages = {}
+    for index, page in enumerate(PAGES):
+        home = page.file == "index.html"
+        title = (
+            "Robotics Forecast — How fast will advanced robots arrive?"
+            if home
+            else f"{page.title} — Robotics Forecast"
+        )
+        intro = (
+            hero
+            if home
+            else f'<div class="page-head"><h1>{escape(page.title)}</h1>'
+            f"<p>{escape(page.summary)}</p>{_contents(page)}</div>\n"
+        )
+        body = "".join(sections[anchor] for anchor, _ in page.sections)
+        if home:
+            body += _guide()
+        site_data = json.dumps(
+            payloads.get(page.file, {}), separators=(",", ":")
+        ).replace("</", "<\\/")
+        scripts = ["site.js"]
+        if page.file == "explorer.html":
+            scripts.append("explorer.js")
+        script_tags = "".join(
+            f'<script src="{name}?v={version}"></script>' for name in scripts
+        )
+        redirect = _old_anchors() if home else ""
+        pages[page.file] = f"""<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{escape(title)}</title>
+<meta name="description" content="An open causal forecast of humanoid and industrial
+robotics through 2035, with inputs, bottlenecks, policy regimes, backtests and a
+public prediction log.">
+<meta property="og:title" content="Robotics Forecast">
+<meta property="og:description" content="Open baseline and causal V1 forecasts of
+robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{SITE_URL}{page.href.removeprefix("./")}">
+<link rel="icon" type="image/svg+xml" href="{favicon}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="{fonts_url}" rel="stylesheet">
+<link rel="stylesheet" href="site.css?v={version}">
+<script>{THEME_SCRIPT}</script>{redirect}
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
 
-    <section id="method">
-      <p class="section-kicker">10 · Method &amp; limits</p>
-      <h2>Rival models, known faults and documentation</h2>
-      <p>The project maintains a ladder of competing models: a trend-line baseline, a
-      supply-and-cost-only model, and the full causal model with feedback loops. Known
-      limitations of the current causal V1 model include:</p>
-      <ul class="clean-list">
-        <li>2026 shipments are imposed from observation because payback alone does not
-        yet explain early pilot orders.</li>
-        <li>Reliability (<code>MTBI</code>) has no audited published time series, yet
-        it drives both capability and supervision cost.</li>
-        <li>China uses an average production-staff wage and the same integration cost
-        as the US and Europe, likely understating early viability in coastal
-        factories.</li>
-        <li>Japan and South Korea are not modelled as separate robot-making regions;
-        task-level splits remain guesses.</li>
-      </ul>
-      <p>Full documentation: <a href="{REPO}/blob/main/docs/README.md" target="_blank"
-      rel="noopener noreferrer">Vision &amp; method</a> · <a
-      href="{REPO}/blob/main/docs/causal-model.md" target="_blank" rel="noopener
-      noreferrer">Causal model design</a> · <a
-      href="{REPO}/blob/main/docs/causal-results.md" target="_blank" rel="noopener
-      noreferrer">First causal results</a> · <a
-      href="{REPO}/blob/main/docs/empirical-data.md" target="_blank" rel="noopener
-      noreferrer">Empirical data sources</a> · <a
-      href="{REPO}/blob/main/docs/capability-benchmarks.md" target="_blank"
-      rel="noopener noreferrer">Capability benchmarks</a> · <a
-      href="{REPO}/blob/main/docs/self-driving-labs.md" target="_blank" rel="noopener
-      noreferrer">Self-driving labs plan</a>.</p>
-    </section>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="./">Robotics Forecast</a>
+    {_nav(page.file)}
+    <div class="topbar-actions">
+      <button id="theme-toggle" class="theme-toggle js-only" type="button">Dark
+      mode</button>
+      <a class="repo-link" href="{REPO}" target="_blank" rel="noopener
+      noreferrer">GitHub</a>
+    </div>
+  </div>
+</header>
+
+<div class="wrap">
+  <main id="main">
+{intro}{body}    {_pager(index)}
   </main>
 </div>
 
@@ -2231,9 +2369,10 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
 
 <div id="chart-tooltip" role="tooltip" aria-hidden="true"></div>
 <script id="site-data" type="application/json">{site_data}</script>
-<script>{script}</script>
+{script_tags}
 </body></html>
 """
+    return pages
 
 
 def _browser_files(root: Path) -> dict[str, bytes]:
@@ -2241,7 +2380,8 @@ def _browser_files(root: Path) -> dict[str, bytes]:
     here = Path(__file__).parent
     files = {f"py/{m}.py": (here / f"{m}.py").read_bytes() for m in explorer.MODULES}
     files["py/assumptions.yaml"] = (root / "assumptions.yaml").read_bytes()
-    files["explorer-worker.js"] = (here / "explorer-worker.js").read_bytes()
+    for name in ("site.css", "site.js", "explorer.js", "explorer-worker.js"):
+        files[name] = (here / name).read_bytes()
     return files
 
 
@@ -2261,19 +2401,18 @@ def build(
     compare_samples: int | None = None,
     backtest_draws: int | None = None,
 ) -> Path:
-    target = Path(out) / "index.html"
-    target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(
-        render(
-            root,
-            causal_samples=causal_samples,
-            compare_samples=compare_samples,
-            backtest_draws=backtest_draws,
-        ),
-        encoding="utf-8",
+    target = Path(out)
+    target.mkdir(parents=True, exist_ok=True)
+    pages = render(
+        root,
+        causal_samples=causal_samples,
+        compare_samples=compare_samples,
+        backtest_draws=backtest_draws,
     )
+    for name, page in pages.items():
+        (target / name).write_text(page, encoding="utf-8")
     for name, content in _browser_files(Path(root)).items():
-        path = target.parent / name
+        path = target / name
         path.parent.mkdir(exist_ok=True)
         path.write_bytes(content)
-    return target
+    return target / "index.html"
