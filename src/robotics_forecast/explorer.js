@@ -66,6 +66,7 @@
         });
       });
     });
+    if (!values.length) values = [1];
     var low = Math.min.apply(null, values);
     // A payback of centuries would flatten the rest of the chart.
     var high = Math.min(Math.max.apply(null, values), low * 1e4);
@@ -142,7 +143,8 @@
         var height = share * (H - T - B);
         top -= height;
         marks.push(svg("rect", {
-          x: x(i) - 11, y: top, width: 22, height: height, fill: "var(--lim-" + pair[0] + ")",
+          class: "stack-rect", x: x(i) - 11, y: top, width: 22, height: height,
+          fill: "var(--lim-" + pair[0] + ")",
           "data-tip": year + " · " + pair[1] + ": " + percent(share) + " of runs",
         }));
       });

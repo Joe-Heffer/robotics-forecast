@@ -206,7 +206,9 @@ def test_lab_feedback_matches_the_coupled_model(register):
     assert shown["kpis"] != explorer.run(register, n=500)["kpis"]
 
 
-@pytest.mark.parametrize("choices", [{"nope": 1}, {"wage": 7}, {"policy": "nope"}])
+@pytest.mark.parametrize(
+    "choices", [{"nope": 1}, {"wage": 7}, {"policy": "nope"}, {"lab_feedback": "nope"}]
+)
 def test_explorer_rejects_unknown_choices(register, choices):
     with pytest.raises(ValueError):
         explorer.overrides(register, choices)

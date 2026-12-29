@@ -127,7 +127,11 @@ def overrides(register: Row, choices: dict[str, Any]) -> dict[str, Any]:
     specs = assumptions.values(register, "causal")
     out: dict[str, Any] = dict(causal.regime(register, choices.get("policy") or None))
     for name, value in choices.items():
-        if name in ("policy", "lab_feedback") or value is None:
+        if name == "policy" or value is None:
+            continue
+        if name == "lab_feedback":
+            if value not in ("", "on", False, True):
+                raise ValueError(f"lab_feedback: {value} is not one of the choices")
             continue
         if name not in known:
             raise ValueError(f"unknown input {name}")
@@ -207,16 +211,22 @@ def run(register: Row, choices: dict[str, Any] | None = None, n: int = RUNS) -> 
     # Each input has its own stream, so both runs share every other draw.
     inputs = causal.draw(register, n, changed)
     boost = None
-    if (choices or {}).get("lab_feedback"):
+    if (choices or {}).get("lab_feedback") in (True, "on"):
         boost = sdl.build_hardware_boost(sdl.simulate(register, n=n))
     full = causal.simulate(register, inputs=inputs, hardware_boost=boost)
     supply = causal.simulate(register, causal.SUPPLY_ONLY, inputs=inputs)
     small = {**copy.copy(register), "samples": n}
     trend = np.stack(list(baseline.run(small)["humanoid"].values()), axis=1) * 1000
     units = full.v1_units[..., : len(MOBILE)]
-    mobile = units.sum(axis=(2, 3))
-    by_region = units.sum(axis=3) / mobile[..., None]
-    by_type = units.sum(axis=2) / mobile[..., None]
+    mobile = units.sum(axis=(2, 3))[..., None]
+    region_units = units.sum(axis=3)
+    type_units = units.sum(axis=2)
+    by_region = np.divide(
+        region_units, mobile, out=np.zeros_like(region_units), where=mobile > 0
+    )
+    by_type = np.divide(
+        type_units, mobile, out=np.zeros_like(type_units), where=mobile > 0
+    )
     return {
         "years": list(YEARS),
         "kpis": {key: _fan(read(full)) for key, _, _, read in KPIS},

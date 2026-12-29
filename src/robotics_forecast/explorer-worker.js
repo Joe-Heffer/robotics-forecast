@@ -26,7 +26,10 @@ async function start(modules, version) {
 
 self.onmessage = async ({ data }) => {
   try {
-    ready = ready || start(data.modules, data.version);
+    ready = ready || start(data.modules, data.version).catch((error) => {
+      ready = null;
+      throw error;
+    });
     const explorer = await ready;
     const result = explorer.run_json("/app/assumptions.yaml", JSON.stringify(data.choices));
     self.postMessage({ id: data.id, result: JSON.parse(result) });

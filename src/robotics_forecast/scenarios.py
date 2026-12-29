@@ -380,7 +380,10 @@ def describe(result: causal.Result, groups: np.ndarray) -> list[Row]:
         }
         limits = analysis.binding_shares(result.binding_world[keep])
         row["limits"] = {year: limits[_index(year)].tolist() for year in PATH_YEARS}
-        share = units[keep] / units[keep].sum(axis=1, keepdims=True)
+        totals = units[keep].sum(axis=1, keepdims=True)
+        share = np.divide(
+            units[keep], totals, out=np.zeros_like(units[keep]), where=totals > 0
+        )
         row["regions"] = {
             region: {
                 "units": float(np.median(units[keep, r])),

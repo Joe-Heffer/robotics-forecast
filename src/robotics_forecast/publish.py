@@ -196,7 +196,7 @@ def scenario_page(summary: Row, position: int) -> str:
     regions = []
     for name in REGIONS:
         here, all_runs = row["regions"][name], whole["regions"][name]
-        ratio = here["units"] / all_runs["units"]
+        ratio = here["units"] / all_runs["units"] if all_runs["units"] else 0.0
         regions.append(
             [
                 REGION_NAMES[name],
