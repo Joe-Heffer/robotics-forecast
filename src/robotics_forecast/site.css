@@ -144,6 +144,11 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: 4.5rem;
 }
+@media (max-width: 44rem) {
+  html {
+    scroll-padding-top: 7.5rem;
+  }
+}
 
 body {
   margin: 0;
@@ -1273,6 +1278,86 @@ footer p {
 }
 
 /* Responsive adjustments */
+.topbar nav a[aria-current="page"] {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--causal);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.45em;
+}
+
+.page-head {
+  padding: 2.5rem 0 0;
+}
+
+.page-head h1 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  line-height: 1.15;
+  margin: 0;
+}
+
+.contents ul,
+.guide {
+  list-style: none;
+  padding: 0;
+}
+
+.contents ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+}
+
+.contents a {
+  color: var(--causal);
+}
+
+.guide {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.guide a,
+.pager a {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.guide a {
+  height: 100%;
+  box-sizing: border-box;
+}
+
+.guide a:hover,
+.pager a:hover {
+  border-color: var(--causal);
+}
+
+.pager {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 2.5rem 0;
+}
+
+.pager span {
+  font-size: 0.8rem;
+  opacity: 0.75;
+}
+
+.pager-next {
+  margin-left: auto;
+  text-align: right;
+}
+
 @media (max-width: 44rem) {
   .hero {
     padding: 1.75rem 0 1.25rem;
@@ -1281,10 +1366,16 @@ footer p {
     padding: 0.55rem 0.9rem;
     gap: 0.65rem;
   }
+  .topbar-inner {
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
   .topbar nav {
-    padding-right: 1rem;
-    -webkit-mask-image: linear-gradient(to right, #000 84%, transparent 100%);
-    mask-image: linear-gradient(to right, #000 84%, transparent 100%);
+    order: 3;
+    flex-basis: 100%;
+  }
+  .topbar nav ul {
+    flex-wrap: wrap;
   }
   .repo-link {
     display: none;

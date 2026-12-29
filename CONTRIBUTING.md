@@ -4,8 +4,8 @@ The most useful thing you can do is show where this forecast is wrong. You do no
 
 ## Challenge an assumption
 
-1. **Find the input.** Browse the [register](https://joe-heffer.github.io/robotics-forecast/#inputs), or start with the [open unknowns](docs/open-unknowns.md), which are the guesses that matter most.
-2. **See what it does.** Change it in the [Assumption Explorer](https://joe-heffer.github.io/robotics-forecast/#explore). It runs the model in your browser.
+1. **Find the input.** Browse the [register](https://joe-heffer.github.io/robotics-forecast/inputs.html), or start with the [open unknowns](docs/open-unknowns.md), which are the guesses that matter most.
+2. **See what it does.** Change it in the [Assumption Explorer](https://joe-heffer.github.io/robotics-forecast/explorer.html). It runs the model in your browser.
 3. **Say why.** [Open a challenge](https://github.com/Joe-Heffer/robotics-forecast/issues/new?template=challenge-assumption.yml) with your value or range and your evidence.
 
 A challenge without a source is still welcome if you say it is judgement. To criticise an equation or something left out, use the same form, and see the [red-team checklist](docs/red-team-checklist.md).

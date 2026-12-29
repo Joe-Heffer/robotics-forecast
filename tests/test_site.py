@@ -16,20 +16,19 @@ ROOT = Path(__file__).parent.parent
 
 
 def _build_fast(out: Path, root: Path = ROOT) -> str:
-    return site.build(
+    """Build the site and return the text of every page, joined."""
+    site.build(
         root,
         out,
         causal_samples=500,
         compare_samples=200,
         backtest_draws=200,
-    ).read_text(encoding="utf-8")
+    )
+    return "".join((out / p.file).read_text(encoding="utf-8") for p in site.PAGES)
 
 
 def test_site_builds_with_every_prediction(tmp_path):
     page = _build_fast(tmp_path)
-    assert '<html lang="en-GB">' in page
-    assert page.count("<h1") == 1
-    assert '<a class="skip" href="#main">Skip to content</a>' in page
     assert "Early work." in page
     for row in scoring.read_csv(ROOT / "forecasts/questions.csv"):
         assert f'<th scope="row">{row["id"]}</th>' in page
@@ -93,13 +92,13 @@ def test_site_includes_causal_sections_and_datasets(tmp_path):
         assert f"data/{filename}" in page
 
     # Ensure embedded JSON parses cleanly
-    match = re.search(
+    payload = {}
+    for match in re.findall(
         r'<script id="site-data" type="application/json">(.*?)</script>',
         page,
         re.DOTALL,
-    )
-    assert match is not None
-    payload = json.loads(match.group(1).replace("<\\/", "</"))
+    ):
+        payload |= json.loads(match.replace("<\\/", "</"))
     assert "sensitivity" in payload and "cases" in payload
     assert set(payload["sensitivity"]) == {
         "shipments_2035",
@@ -179,3 +178,33 @@ def test_calibration_curve_appears_after_twenty_results():
     assert site._calibration_chart(predictions, results[:19]) == ""
     chart = site._calibration_chart(predictions, results)
     assert "Mean forecast 70%, observed 70% (n=20)" in chart
+
+
+def test_site_pages_are_linked_to_each_other(tmp_path):
+    _build_fast(tmp_path)
+    pages = {
+        p.file: (tmp_path / p.file).read_text(encoding="utf-8") for p in site.PAGES
+    }
+    ids = {
+        name: set(re.findall(r' id="([^"]+)"', text)) for name, text in pages.items()
+    }
+    for page in site.PAGES:
+        text = pages[page.file]
+        assert '<html lang="en-GB">' in text
+        assert text.count("<h1") == 1
+        assert '<a class="skip" href="#main">Skip to content</a>' in text
+        assert f'<a href="{page.href}" aria-current="page">' in text
+        for anchor, _ in page.sections:
+            assert anchor in ids[page.file]
+        for href in re.findall(r'href="([^"]+)"', text):
+            if href.startswith(("http", "data:")):
+                continue
+            path, _, anchor = href.partition("#")
+            path = path.split("?")[0]
+            name = "index.html" if path == "./" else path or page.file
+            assert (tmp_path / name).is_file(), href
+            if anchor:
+                assert anchor in ids[name], href
+    # Links into the former single page still arrive.
+    assert '"explore": "explorer.html"' in pages["index.html"]
+    assert '"inputs": "inputs.html"' in pages["index.html"]
