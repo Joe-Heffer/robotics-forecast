@@ -299,3 +299,41 @@ def test_named_distributions_drive_the_causal_model(register):
     drawn = causal.draw(changed, 10)
     assert (drawn["mtbi_annual_growth"] == 1.7).all()
     assert (drawn["shipments_2026"] == 55).all()
+
+
+def test_time_trend_is_off_by_default():
+    assert not Loops().time_trend and not causal.SUPPLY_ONLY.time_trend
+
+
+def test_time_trend_does_not_count_the_same_fall_twice(register):
+    """At the growth behind the learning rate, both curves fall equally fast."""
+    p = causal.draw(register, 50)
+    exponent, none = causal.cost_curve(p, Loops())
+    reduced, trend = causal.cost_curve(p, Loops(time_trend=True))
+    assert (none == 0).all()
+    assert (reduced < exponent).all() and (trend > 0).all()
+    growth = p["cost_trend_reference_growth"]
+    np.testing.assert_allclose(reduced * growth + trend, exponent * growth)
+
+
+def test_time_trend_by_hand(register):
+    fixed = {
+        "learning_rate": 0.5, "cost_floor_share": 0.0, "cost_trend_share": 0.5,
+        "cost_trend_reference_growth": 0.4,
+    }  # fmt: skip
+    # With no cost loop, only the trend is left: 0.5 x 1 x 0.4 = 0.2 a year in logs.
+    cost = simulate(
+        register, Loops(cost=False, time_trend=True), 20, overrides=fixed
+    ).production_cost
+    np.testing.assert_allclose(
+        cost[:, 1:] / cost[:, :-1], np.exp(-0.2) * np.ones((20, 9, 2)), rtol=1e-5
+    )
+
+
+def test_unused_time_trend_inputs_are_not_ranked(register, default):
+    def ranked(result):
+        return {row["input"] for row in analysis.sensitivity(register, result)}
+
+    unused = set(causal.TIME_TREND_INPUTS)
+    assert not unused & ranked(default)
+    assert unused <= ranked(simulate(register, Loops(time_trend=True), 200))

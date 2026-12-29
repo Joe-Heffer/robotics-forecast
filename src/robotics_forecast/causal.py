@@ -39,13 +39,34 @@ class Loops:
     capital: str = "random"
     ai_progress: bool = True
     supply_limits: bool = True
+    # Credits part of past cost falls to time instead of output. Off by default
+    # until the evidence has been reviewed; see docs/cost-time-trend.md.
+    time_trend: bool = False
 
     def __post_init__(self) -> None:
         if self.capital not in {"loop", "random", "off"}:
             raise ValueError("capital must be loop, random or off")
 
 
+# Inputs that do nothing unless the time trend is on.
+TIME_TREND_INPUTS = ("cost_trend_share", "cost_trend_reference_growth")
+
 SUPPLY_ONLY = Loops(data=False, ai_progress=False, capital="off")
+
+
+def cost_curve(inputs: dict[str, Any], loops: Loops) -> tuple[Any, Any]:
+    """Learning exponent, and the yearly log fall in cost that is due to time.
+
+    A learning rate fitted to past prices credits every fall to output. If output
+    grew by `g` in logs each year, the fall was `exponent * g`. The time trend takes
+    a share of that fall and the exponent keeps the rest, so none is counted twice.
+    """
+    exponent = -np.log2(1 - np.asarray(inputs["learning_rate"], dtype=float))
+    if not loops.time_trend:
+        return (exponent if loops.cost else 0.0 * exponent), 0.0 * exponent
+    share = inputs["cost_trend_share"]
+    trend = share * exponent * inputs["cost_trend_reference_growth"]
+    return ((1 - share) * exponent if loops.cost else 0.0 * exponent), trend
 
 
 def is_distribution(spec: dict) -> bool:
@@ -362,7 +383,8 @@ def simulate(
         [one(p["humanoid_cost_2026"]), one(p["mobile_manipulator_cost_2026"])], axis=1
     )
     floor = one(p["cost_floor_share"])[:, None]
-    learning = -np.log2(1 - one(p["learning_rate"]))[:, None]
+    exponent, trend = cost_curve(p, loops)
+    learning, trend = one(exponent)[:, None], one(trend)[:, None]
     assembly = one(p["assembly_capacity_2026"])[:, None] * np.array(
         [p[f"assembly_split.{r}"] for r in REGIONS]
     )
@@ -427,9 +449,9 @@ def simulate(
         speed = by_type(top - (top - start) * gap, p["fixed_arm_speed"])
 
         # Production cost and landed price
-        if loops.cost:
+        if loops.cost or loops.time_trend:
             midyear = cumulative + total / 2 if y else reference
-            volume = (midyear / reference) ** -learning
+            volume = (midyear / reference) ** -learning * np.exp(-trend * y)
             yr_floor = floor
             if (
                 hardware_boost is not None

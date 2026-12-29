@@ -40,12 +40,14 @@ A part counts as material if removing or adding it moves humanoid shipments or p
 | Supply only (capability held at 2026) | 0.10 | 0.73 | Yes, for paid hours |
 | Capital loop in place of the random slump | 0.09 | 0.03 | No |
 | No data loop | 0.01 | 0.06 | No |
+| Cost time trend | 0.03 | 0.02 | No |
 | No slump | 0.05 | 0.02 | No |
 | Robot import ban and component export controls together | 0.02 | 0.10 | Borderline, for paid hours |
 | Any other policy regime | up to 0.02 | up to 0.08 | No |
 
 * **Capital:** the random slump stays the default, because the loop does not pass the test.
 * **Data loop:** it does not pass either. It stays on because the comparison between rival models needs it. Its strength is a guess whose range includes zero.
+* **Cost time trend:** crediting part of past cost falls to time lowers median shipments by 3% in 2030 and 4% in 2035, and paid hours by 3% and 4%. It is off by default. It halves the effect of extra output on 2035 shipments. See [the evidence](cost-time-trend.md).
 * **Export controls:** withholding China’s components alone changes almost nothing, because buyers in the US and Europe switch to robots made in China. Combined with a ban on those robots, it cuts US deliveries to 2035 by 37% and European ones by 57%. The median year in which deliveries pass 10,000 is one year later in the US and two in Europe. The largest regional shift is 0.28, against 0.15 for the import ban alone. This rests on a guess about China’s share of components (50% of reducers and roller screws, 80% of hands). At 50% for all three, controls add little to the ban. At 95%, they cut deliveries in both regions by about 90%.
 * **Component tariffs:** left out. A test that raised US and European production costs by 30%, equal to a 50% duty on components worth 60% of cost, moved no region’s deliveries by more than 5% (distance 0.015).
 * **Policy:** regimes change where robots go more than how many are made. Barring robots made in China cuts US deliveries to 2035 by 16% and European ones by 39%, and raises China’s share from 57% to 65%. Late certification delays the median year in which China passes 10,000 a year from 2029 to 2030.
@@ -73,7 +75,7 @@ In most runs the economics call for almost no humanoids in 2026. The model there
 
 * 2026 has to be imposed, because payback does not explain it.
 * Extended back a year, the model explains growth from 2025 to 2026 in only 3% of runs.
-* Reliability has no published evidence, and it drives both cost and capability.
+* Reliability has [too little published evidence](pooled-mtbi.md) to replace a guess, and it drives both cost and capability.
 * Wages in China are an average for production staff. Large factories on the coast pay more, so parity there may come sooner.
 * The model leaves out Japan and South Korea as makers.
 * Fixed arms in China pay back within 24 months in under 1% of runs, although China installs more industrial robots than any other country. The model charges the same integration cost in every region, which is probably too high for China. This would also delay parity there for mobile robots.

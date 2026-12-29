@@ -5,6 +5,7 @@ import csv
 import json
 import os
 import sys
+from dataclasses import replace
 from datetime import date
 from pathlib import Path
 
@@ -96,7 +97,7 @@ def simulate_causal(args: argparse.Namespace) -> None:
         loops = causal.SUPPLY_ONLY
     else:
         loops = causal.Loops(capital=args.capital)
-    loops = causal.without(loops, args.off)
+    loops = replace(causal.without(loops, args.off), time_trend=args.time_trend)
     if args.cutoff and not args.fit:
         raise ValueError("--cutoff needs --fit")
     overrides = causal.regime(register, args.policy)
@@ -169,18 +170,18 @@ def compare(path: Path | str, samples: int | None) -> None:
     print("largest of the three regions. 10k is the first year in")
     print("which the median passes 10,000 (- if none).\n")
     print(
-        f"{'':<20}{'ships':>8}{'ships':>8}{'shift':>7}{'hours':>8}{'shift':>7}"
+        f"{'':<20}{'ships':>8}{'ships':>8}{'shift':>7}{'hours':>8}{'hours':>8}{'shift':>7}"
         f"{'China':>7}{'units':>8}{'units':>8}{'units':>8}{'shift':>7}{'10k':>6}{'10k':>6}{'10k':>6}"
     )
     print(
-        f"{'case':<20}{'2030':>8}{'2035':>8}{'':>7}{'2035':>8}{'':>7}"
+        f"{'case':<20}{'2030':>8}{'2035':>8}{'':>7}{'2030':>8}{'2035':>8}{'':>7}"
         f"{'share':>7}{'China':>8}{'US':>8}{'Europe':>8}{'':>7}{'China':>6}{'US':>6}{'Eur':>6}"
     )
     for row in analysis.compare(assumptions.load(path), samples):
         print(
             f"{row['case']:<20}{row['shipments_2030']:>8.0f}"
             f"{row['shipments_2035']:>8.0f}{row['distance_shipments']:>7.2f}"
-            f"{row['paid_hours_2035']:>8.0f}{row['distance_hours']:>7.2f}"
+            f"{row['paid_hours_2030']:>8.0f}{row['paid_hours_2035']:>8.0f}{row['distance_hours']:>7.2f}"
             f"{row['china_share']:>7.0%}"
             + "".join(f"{row[f'{x}_units']:>8.0f}" for x in causal.REGIONS)
             + f"{row['distance_regions']:>7.2f}"
@@ -524,6 +525,11 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="Costs and supply limits only, with capability held at 2026",
     )
+    options.add_argument(
+        "--time-trend",
+        action="store_true",
+        help="Credit part of past cost falls to time instead of output",
+    )
     options.add_argument("--policy", help="Policy regime from the assumptions file")
     options.add_argument(
         "--fit", action="store_true", help="Weight runs by how well they match history"
@@ -628,6 +634,13 @@ def main(argv: list[str] | None = None) -> None:
                 "--samples", type=_positive, default=10_000, help="Forward runs"
             )
 
+    pool_parser = subparsers.add_parser(
+        "pool-mtbi", help="Estimate MTBI from published hours and interventions"
+    )
+    pool_parser.add_argument("--assumptions", default="assumptions.yaml")
+    pool_parser.add_argument("--data", default="data", help="Folder of datasets")
+    pool_parser.add_argument("--format", choices=reports.FORMATS, default="text")
+
     scenario_parser = subparsers.add_parser(
         "scenarios", help="Show scenario probabilities and what would move them"
     )
@@ -729,7 +742,13 @@ def main(argv: list[str] | None = None) -> None:
                 parser.error(str(error))
         else:
             changed = args.samples or args.off or args.supply_only or args.policy
-            changed = changed or args.fit or args.cutoff or args.capital != "random"
+            changed = (
+                changed
+                or args.time_trend
+                or args.fit
+                or args.cutoff
+                or args.capital != "random"
+            )
             if changed or args.format != "table":
                 sim_parser.error("these options need --model causal")
             simulate(args.assumptions)
@@ -763,6 +782,9 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "tournament":
         register = assumptions.load(args.assumptions)
         print(reports.tournament(register, args.data, args.samples, args.format))
+    elif args.command == "pool-mtbi":
+        register = assumptions.load(args.assumptions)
+        print(reports.pool_mtbi(register, args.data, args.format))
     elif args.command == "scenarios":
         try:
             show_scenarios(args.assumptions, args.samples, args.format)

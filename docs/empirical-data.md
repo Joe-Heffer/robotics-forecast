@@ -51,7 +51,7 @@ Key derived parameters in `assumptions.yaml`:
 
 - **Total humanoid BOM:** Bank of America Institute (Mar 2026) estimates **~$35,000** for a China supply-chain unit; Morgan Stanley (Feb 2025) estimates **~$55,000** for a Tesla Optimus Gen 2-class teardown (actuators ~48–56%, hands ~$9,500/pair, battery ~$450). X.PIN's 2026 Chinese component split attributes ~21% to reducers, ~19% to motors, ~19% to screws, ~14% to sensors, and ~12% to controllers.
 - **The rows do not sum to the total.** Unit costs, counts and shares come from different sources. For harmonic reducers, roller screws and motors, count × unit cost at the low Chinese prices listed gives about 3%, 2% and 10% of a $35,000 unit, against published shares of 14%, 19% and 19%. Use the `total_bom` rows for cost, as the model does.
-- **Learning rate (`learning_rate`):** Triangular `{low: 5%, mode: 15%, high: 25%}` per doubling of cumulative output, spanning mature industrial automation (~10–15%) to Li-ion batteries and solar PV (~18–23%).
+- **Learning rate (`learning_rate`):** Triangular `{low: 5%, mode: 15%, high: 25%}` per doubling of cumulative output, spanning mature industrial automation (~10–15%) to Li-ion batteries and solar PV (~18–23%). Part of this may be due to time and not output. See [cost time trend](cost-time-trend.md).
 
 ### Supply ceilings and shared vs. dedicated capacity
 

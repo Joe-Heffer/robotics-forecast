@@ -188,7 +188,7 @@ The model steps through 2026 to 2035 for 50,000 random runs. 2026 deliveries of 
 | Cost and payback | [The formula above](#cost-per-human-equivalent-useful-hour) | Speed rises towards a limit. Fixed arms do not improve. |
 | Competition | Buyers invest if payback is within their limit. Types share each task by cost, and shares never exceed the work available. | Displaced workers’ wages do not respond |
 | Adoption | Bass model: a share of the remaining gap closes each year, and faster as peers adopt. Pilots continue at the 2026 rate and follow funding. | One pace for all regions and tasks |
-| Production cost | Wright’s law above a floor, with some learning shared between humanoids and mobile manipulators | No separate curves for components |
+| Production cost | Wright’s law above a floor, with some learning shared between humanoids and mobile manipulators | No separate curves for components. A [time trend](cost-time-trend.md) can take part of the fall, and is off by default. |
 | Assembly | Capacity in China, the US and Europe. Buyers choose makers by landed cost. | Other producing countries are left out |
 | Components | Worldwide ceilings for reducers, roller screws and hands, shared with humanoids for other uses | Motors, sensors and compute are left out, and parts cannot be substituted |
 | New capacity | Makers project recent order growth over a lead time of one year for assembly and two for components, with a yearly growth limit | Capacity never closes |
@@ -202,6 +202,23 @@ Fixed arms are not held back by supply, because their industry is large and matu
 **Export controls** reserve China’s share of each component for makers in China. Makers in the US and Europe can then build only as many robots as the rest of the world’s components allow. Orders they cannot fill pass to Chinese factories, unless robots made in China are barred.
 
 `parity` lists the first year in which each robot type pays back within 24 months in at least half of runs, by region and task. `compare` changes one part at a time. `--supply-only` keeps costs and supply limits, holds capability at its 2026 level and holds funding constant.
+
+### Links by year
+
+`src/robotics_forecast/links.py` lists each link with its cause, effect and delay in years. `tests/test_links.py` changes one input at a time in paired runs and checks that:
+
+* nothing moves unless a chain of links reaches it, or before the first year in which one can
+* effects have the expected direction
+* every arrow in the diagram has a link in the code
+
+For example, wages cannot change `MTBI` in the same year, or in any year with the data loop off. The tests show that the code matches the list. They do not show that the diagram is right. Where two routes join the same variables, they cannot tell which one carried the effect.
+
+The code has some links that the diagram leaves out for clarity:
+
+* Funding changes demand, through pilots and humanoids for other uses.
+* Production cost changes demand for other uses.
+* Humanoids for other uses compete with V1 robots for factories and parts, and add to cumulative output and deployment data.
+* Robots already in use speed up adoption.
 
 ## Feedback loops
 

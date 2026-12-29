@@ -45,6 +45,8 @@ A result counts as independently verified only if someone other than its authors
 
 These speed observations directly anchor `causal.relative_speed_2026` in `assumptions.yaml` (`{low: 0.20, mode: 0.40, high: 0.60}`, `status: estimated`).
 
+A few sources give both hours and interventions. [Pooling them](pooled-mtbi.md) does not settle `mtbi_2026`.
+
 ## Historical `MTBI` anchors (2022–2026)
 
 Because **no audited `MTBI` or supervision-ratio time series exists**, the rows in `data/capability_benchmarks.csv` with `record_type=historical_anchor` are explicitly labelled `status=guess` and `measured_by=model_estimate`:
