@@ -237,7 +237,7 @@ causal:
     value: {p10: 25000, p90: 60000}
     status: estimated
     last_verified: 2026-12-29
-    source: https://www.grabarobot.com/blog/humanoid-robot-bill-of-materials-cost-2026/
+    source: "Bank of America: https://institute.bankofamerica.com/content/dam/transformation/physical-ai-part-2.pdf Morgan Stanley: https://www.grabarobot.com/blog/humanoid-robot-bill-of-materials-cost-2026/"
     rationale: Production cost of an industrial-grade unit made in China. Spans published parts estimates of about $35,000 (Bank of America, China supply chain) and $55,000 (Morgan Stanley), read from secondary sources.
   mobile_manipulator_cost_2026:
     value: {p10: 25000, p90: 70000}
