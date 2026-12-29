@@ -5,56 +5,98 @@ on:
     branches: [main]
   pull_request:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
 permissions:
   contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+
   test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --no-sync pytest
+
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Run CLI smoke checks in parallel
+        shell: bash
+        run: |
+          log_dir=$(mktemp -d)
+          trap 'rm -rf "$log_dir"' EXIT
+
+          pids=()
+          names=()
+          logs=()
+
+          run_bg() {
+            local name="$1"
+            shift
+            local log="$log_dir/${#pids[@]}.log"
+            names+=("$name")
+            logs+=("$log")
+            "$@" > "$log" 2>&1 &
+            pids+=("$!")
+          }
+
+          run_fast() {
+            uv run --no-sync robotics-forecast validate &&
+              uv run --no-sync robotics-forecast simulate &&
+              uv run --no-sync robotics-forecast backtest &&
+              uv run --no-sync robotics-forecast score &&
+              uv run --no-sync robotics-forecast build-site
+          }
+
+          run_bg "fast (validate, simulate, backtest, score, build-site)" run_fast
+          run_bg "simulate --model causal" uv run --no-sync robotics-forecast simulate --model causal
+          run_bg "compare" uv run --no-sync robotics-forecast compare
+          run_bg "parity" uv run --no-sync robotics-forecast parity
+          run_bg "sensitivity" uv run --no-sync robotics-forecast sensitivity
+          run_bg "fit" uv run --no-sync robotics-forecast fit
+
+          failed=0
+          for i in "${!pids[@]}"; do
+            if ! wait "${pids[$i]}"; then
+              echo "::error::Smoke check failed: ${names[$i]}"
+              echo "=== Output: ${names[$i]} ==="
+              cat "${logs[$i]}"
+              failed=1
+            fi
+          done
+
+          exit "$failed"
+
+  pr-checks:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: astral-sh/setup-uv@v5
-      - run: uv sync --locked
-      - run: uv run ruff check .
-      - run: uv run ruff format --check .
-      - run: uv run pytest
-      - run: uv run robotics-forecast validate
-      - run: uv run robotics-forecast simulate
-      - run: uv run robotics-forecast simulate --model causal
-      - run: uv run robotics-forecast compare
-      - run: uv run robotics-forecast parity
-      - run: uv run robotics-forecast sensitivity
-      - run: uv run robotics-forecast fit
-      - run: uv run robotics-forecast backtest
-      - run: uv run robotics-forecast score
-      - run: uv run robotics-forecast build-site
-      - name: Report assumption impact
-        if: github.event_name == 'pull_request'
-        shell: bash
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          base_commit=$(git merge-base "$BASE" HEAD)
-          if git cat-file -e "$base_commit:assumptions.yaml" 2>/dev/null; then
-            tmp_base=$(mktemp --suffix=.yaml)
-            report=$(mktemp)
-            trap 'rm -f "$tmp_base" "$report"' EXIT
-            git show "$base_commit:assumptions.yaml" > "$tmp_base"
-            # The base file can predate an input that the models now need, so a
-            # failed comparison warns. The validate step checks the new file.
-            for model in baseline causal; do
-              if uv run robotics-forecast diff "$tmp_base" assumptions.yaml --model "$model" --format markdown > "$report"; then
-                cat "$report" >> "$GITHUB_STEP_SUMMARY"
-                echo >> "$GITHUB_STEP_SUMMARY"
-              else
-                echo "::warning::Could not compare assumptions with the $model model."
-              fi
-            done
-          fi
       - name: Check that the prediction log is append-only
-        if: github.event_name == 'pull_request'
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -71,3 +113,42 @@ jobs:
               exit 1
             fi
           fi
+      - name: Check if assumptions changed
+        id: assumptions
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_commit=$(git merge-base "$BASE" HEAD)
+          if git cat-file -e "$base_commit:assumptions.yaml" 2>/dev/null && ! git diff --quiet "$base_commit" -- assumptions.yaml; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: astral-sh/setup-uv@v5
+        if: steps.assumptions.outputs.changed == 'true'
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+        if: steps.assumptions.outputs.changed == 'true'
+      - name: Report assumption impact
+        if: steps.assumptions.outputs.changed == 'true'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base_commit=$(git merge-base "$BASE" HEAD)
+          tmp_base=$(mktemp --suffix=.yaml)
+          report=$(mktemp)
+          trap 'rm -f "$tmp_base" "$report"' EXIT
+          git show "$base_commit:assumptions.yaml" > "$tmp_base"
+          # The base file can predate an input that the models now need, so a
+          # failed comparison warns. The validate step checks the new file.
+          for model in baseline causal; do
+            if uv run --no-sync robotics-forecast diff "$tmp_base" assumptions.yaml --model "$model" --format markdown > "$report"; then
+              cat "$report" >> "$GITHUB_STEP_SUMMARY"
+              echo >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::Could not compare assumptions with the $model model."
+            fi
+          done
