@@ -115,7 +115,10 @@ def test_site_renders_revision_history_and_resolved_brier(tmp_path):
             "Updated estimate\n"
         )
     with (proj / "forecasts/resolutions.csv").open("a", encoding="utf-8") as f:
-        f.write("F01,2027-02-01,1,https://example.com/report\n")
+        f.write(
+            "F01,2027-02-01,2027-02-02,1,https://example.com/report,"
+            "Above the threshold.\n"
+        )
 
     page = _build_fast(tmp_path / "out", root=proj)
     assert "1 earlier estimate(s)" in page

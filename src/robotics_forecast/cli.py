@@ -5,6 +5,7 @@ import csv
 import json
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +16,7 @@ from . import (
     baseline,
     causal,
     diff,
+    forecast_log,
     history,
     reports,
     scoring,
@@ -256,6 +258,47 @@ def score(
     )
 
 
+def check_log(folder: Path | str, base: str | None, since: str | None) -> None:
+    try:
+        found = forecast_log.history_errors(folder, base, since) if base else []
+        found += forecast_log.errors(forecast_log.load(folder))
+    except (OSError, ValueError) as error:
+        found = [str(error)]
+    if found:
+        for message in found:
+            print(f"ERROR: {message}", file=sys.stderr)
+        raise SystemExit(1)
+    print("The forecast log is valid.")
+
+
+def due(args: argparse.Namespace) -> None:
+    log = forecast_log.load(args.forecasts)
+    now = args.today or forecast_log.today()
+    overdue, soon = forecast_log.due(log, now, args.days)
+    print(f"# Forecast log on {now}")
+    for title, rows in (
+        ("Overdue", overdue),
+        (f"Due within {args.days} days", soon),
+    ):
+        print(f"\n## {title}\n")
+        for row in rows:
+            print(f"* {row['id']}, due {row['resolves_by']}: {row['question']}")
+        if not rows:
+            print("None.")
+    gaps = forecast_log.divergences(log, baseline.run(assumptions.load()))
+    print(f"\n## Trend line differs by {forecast_log.MATERIAL_GAP:.0%} or more\n")
+    for row, model in gaps:
+        logged = float(row["probability"])
+        print(
+            f"* {row['id']}: logged {logged:.0%}, trend line {model:.0%}. "
+            f"{row['question']}"
+        )
+    if not gaps:
+        print("None.")
+    if overdue and args.strict:
+        raise SystemExit(1)
+
+
 def _positive(text: str) -> int:
     value = int(text)
     if value <= 0:
@@ -407,6 +450,25 @@ def main(argv: list[str] | None = None) -> None:
         help="Path to resolutions CSV",
     )
 
+    log_parser = subparsers.add_parser(
+        "check-log", help="Check the forecast log for errors and altered rows"
+    )
+    log_parser.add_argument("--forecasts", default="forecasts", help="Log folder")
+    log_parser.add_argument("--base", help="Commit whose rows must be unchanged")
+    log_parser.add_argument(
+        "--since", help="Commit whose date is the earliest allowed for new rows"
+    )
+
+    due_parser = subparsers.add_parser(
+        "due", help="List questions to resolve, and forecasts to reconsider"
+    )
+    due_parser.add_argument("--forecasts", default="forecasts", help="Log folder")
+    due_parser.add_argument("--days", type=_positive, default=90)
+    due_parser.add_argument("--today", type=date.fromisoformat, help="YYYY-MM-DD")
+    due_parser.add_argument(
+        "--strict", action="store_true", help="Fail if any question is overdue"
+    )
+
     site_parser = subparsers.add_parser("build-site", help="Build the static site")
     site_parser.add_argument("--out", default="_site", help="Output directory")
     site_parser.add_argument(
@@ -454,6 +516,12 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "tournament":
         register = assumptions.load(args.assumptions)
         print(reports.tournament(register, args.data, args.samples, args.format))
+    elif args.command == "check-log":
+        if args.since and not args.base:
+            log_parser.error("--since needs --base")
+        check_log(args.forecasts, args.base, args.since)
+    elif args.command == "due":
+        due(args)
     elif args.command == "build-site":
         print(f"Wrote {site.build('.', args.out, causal_samples=args.samples)}")
     else:

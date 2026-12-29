@@ -1184,7 +1184,7 @@ def _calibration_chart(
         return ""
     pairs = []
     for res in resolutions:
-        day = res["resolved_on"]
+        day = res["known_on"]
         candidates = [
             p for p in predictions if p["id"] == res["id"] and p["date"] < day
         ]
@@ -1254,7 +1254,7 @@ def _predictions_block(
     history: dict[str, list[dict[str, str]]] = {}
     for row in sorted(predictions, key=lambda r: r["date"]):
         history.setdefault(row["id"], []).append(row)
-    outcomes = {r["id"]: r for r in resolutions}
+    outcomes = scoring.latest_resolutions(resolutions)
 
     rows = []
     row_attrs = []
@@ -1288,9 +1288,8 @@ def _predictions_block(
         if key in outcomes:
             done = outcomes[key]
             status_attr = "resolved"
-            is_yes = done["outcome"] == "1"
-            word = "Yes" if is_yes else "No"
-            o_cls = "outcome-yes" if is_yes else "outcome-no"
+            word = {"1": "Yes", "0": "No", "void": "Void"}[done["outcome"]]
+            o_cls = "outcome-yes" if word == "Yes" else "outcome-no"
             brier = scores.get(key)
             brier_html = (
                 f'<span class="brier-inline">Brier {brier:.3f}</span>'

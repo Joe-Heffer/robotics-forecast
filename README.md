@@ -22,6 +22,8 @@ uv run robotics-forecast backtest   # test the rival models on past series
 uv run robotics-forecast tournament # apply the decision rule and compare runs to 2035
 uv run robotics-forecast score      # Brier scores for resolved predictions
 uv run robotics-forecast build-site # build the static website into _site/
+uv run robotics-forecast check-log  # check the forecast log
+uv run robotics-forecast due        # questions to resolve or reconsider
 uv run pytest
 ```
 
@@ -35,13 +37,13 @@ The live website is published from `main` at [joe-heffer.github.io/robotics-fore
 | `data/` | Observed figures, each with a source |
 | `src/robotics_forecast/` | Model code |
 | `backtests/` | Past series, published forecasts and what happened |
-| `forecasts/` | Append-only prediction log and resolutions |
+| `forecasts/` | Append-only [prediction log](forecasts/README.md), question rules and resolutions |
 | `scenarios/` | Narratives drawn from simulation runs (empty for now) |
 | `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md), [decision rule](docs/decision-rule.md), [backtest results](docs/backtest-results.md) |
 
 ## Rules
 
-1. Never edit or delete a row in `forecasts/predictions.csv`. Add a new row with a later date. CI checks this on pull requests.
+1. Never edit or delete a row in any CSV file in `forecasts/`. Add a new row with a later date. CI checks this.
 2. Every assumption is labelled `measured`, `estimated` or `guess`.
 3. Change assumptions through a pull request that gives the reason and the effect on results.
 4. Do not commit copyrighted reports. Store individual figures with a citation.

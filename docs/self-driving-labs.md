@@ -151,17 +151,17 @@ Related questions must not be counted as independent evidence of skill:
 * **Unattended running:** S05 and S06. S05 implies S06, so its probability must never be higher.
 * **Reporting:** S07 and S08
 
-S05, S06, S07 and S08 can only be settled as “no” by a search. Fix the search terms and databases before logging S05, S07 and S08, and before F25 (S06) resolves.
+S05, S06, S07 and S08 can only be settled as “no” by a search. The method for F25 (S06) is in [`forecasts/questions.csv`](../forecasts/questions.csv). S05 can use it with a 2027 end date. S07 and S08 need their own search terms before they are logged.
 
 ## Order of work
 
 | Step | Work | When |
 |---|---|---|
 | 1 | Agree the definitions above, then update the vision document | Now |
-| 2 | Fix a search method, then log S05, S07 and S08. The other nine are logged. | Next, under #33 |
+| 2 | Fix search terms for S07 and S08, then log S05, S07 and S08. The other nine are logged. | Next, under #33 |
 | 3 | Enter the checked anchors, with the new file and a test for its columns | Now, if a small exception to the #22 deferral is acceptable |
 | 4 | Extend to about 15 systems and sample 50 recent papers for the reporting share | After #32 |
 | 5 | Calculate which of the four stages sets throughput (#23) | After step 4 |
 | 6 | Add model-based forecasts of the three North Star metrics | Only if step 4 finds enough data |
 
-The prediction log cannot be edited after merging. It has no column for the resolution source. Until [#21](https://github.com/Joe-Heffer/robotics-forecast/issues/21) adds one, name the source in the `question` text and start `reason` with “Judgement”.
+The prediction log cannot be edited after merging. Give each question’s resolution source and rules in `forecasts/questions.csv`, as described in the [log guide](../forecasts/README.md).

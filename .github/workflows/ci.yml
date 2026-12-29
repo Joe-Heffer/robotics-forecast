@@ -66,6 +66,7 @@ jobs:
             uv run --no-sync robotics-forecast validate &&
               uv run --no-sync robotics-forecast simulate &&
               uv run --no-sync robotics-forecast score &&
+              uv run --no-sync robotics-forecast due &&
               uv run --no-sync robotics-forecast build-site
           }
 
@@ -102,31 +103,33 @@ jobs:
           exit "$failed"
 
   pr-checks:
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Check that the prediction log is append-only
-        shell: bash
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - name: Check the forecast log on a pull request
+        if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: |
-          base_commit=$(git merge-base "$BASE" HEAD)
-          if git cat-file -e "$base_commit:forecasts/predictions.csv" 2>/dev/null; then
-            if [ ! -f forecasts/predictions.csv ]; then
-              echo "predictions.csv is append-only and cannot be deleted."
-              exit 1
-            fi
-            base_lines=$(git show "$base_commit:forecasts/predictions.csv" | wc -l)
-            if ! diff -u <(git show "$base_commit:forecasts/predictions.csv") <(head -n "$base_lines" forecasts/predictions.csv); then
-              echo "predictions.csv is append-only: add new rows at the end instead of editing, deleting, or inserting earlier rows."
-              exit 1
-            fi
-          fi
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: >
+          uv run --no-sync robotics-forecast check-log
+          --base "$BASE" --since "$(git merge-base "$BASE" "$HEAD_SHA")"
+      # Dates are not checked here, because a pull request can be merged days
+      # after its forecasts were made.
+      - name: Check the forecast log on a push
+        if: github.event_name == 'push'
+        env:
+          BASE: ${{ github.event.before }}
+        run: uv run --no-sync robotics-forecast check-log --base "$BASE"
       - name: Check if assumptions changed
         id: assumptions
+        if: github.event_name == 'pull_request'
         shell: bash
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
@@ -137,12 +140,6 @@ jobs:
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
           fi
-      - uses: astral-sh/setup-uv@v5
-        if: steps.assumptions.outputs.changed == 'true'
-        with:
-          enable-cache: true
-      - run: uv sync --locked
-        if: steps.assumptions.outputs.changed == 'true'
       - name: Report assumption impact
         if: steps.assumptions.outputs.changed == 'true'
         shell: bash
