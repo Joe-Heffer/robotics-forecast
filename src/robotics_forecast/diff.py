@@ -6,7 +6,7 @@ from typing import Any
 
 import numpy as np
 
-from . import analysis, baseline, causal
+from . import analysis, baseline, causal, sdl
 
 Paths = dict[int, np.ndarray]
 ModelRunner = Callable[[dict[str, Any]], dict[str, Paths]]
@@ -33,9 +33,29 @@ def _run_causal(register: dict[str, Any]) -> dict[str, Paths]:
     }
 
 
+def _run_sdl(register: dict[str, Any]) -> dict[str, Paths]:
+    """Main SDL V2 outputs by domain and commercial R&D sector."""
+    r = sdl.simulate(register)
+    series: dict[str, np.ndarray] = {}
+    for d, dom in enumerate(sdl.DOMAINS):
+        series[f"{dom} Lab MTBI (hours)"] = r.lab_mtbi[:, :, d]
+        series[f"{dom} validated throughput (E1 exp/wk/cell)"] = r.validated_throughput[
+            :, :, d
+        ]
+        series[f"{dom} cost per experiment (US$)"] = r.cost_per_experiment[:, :, d]
+        series[f"{dom} leverage (E1 exp/wk/FTE)"] = r.leverage[:, :, d]
+    for s, sec in enumerate(sdl.SECTORS):
+        series[f"{sec} installed SDL cells"] = r.installed_cells[:, :, s]
+    return {
+        name: {year: sample[:, y] for y, year in enumerate(sdl.YEARS)}
+        for name, sample in series.items()
+    }
+
+
 MODELS: dict[str, ModelRunner] = {
     "baseline": baseline.run,
     "causal": _run_causal,
+    "sdl": _run_sdl,
 }
 
 

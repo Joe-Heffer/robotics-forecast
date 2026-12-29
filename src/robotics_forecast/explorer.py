@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from . import analysis, assumptions, baseline, causal, scenarios
+from . import analysis, assumptions, baseline, causal, scenarios, sdl
 from .causal import LIMITS, MOBILE, REGIONS, YEARS
 
 RUNS = 2000
@@ -24,6 +24,7 @@ MODULES = (
     "explorer",
     "scenarios",
     "scoring",
+    "sdl",
 )
 Row = dict[str, Any]
 
@@ -118,12 +119,15 @@ def default_label(control: Control, spec: Any) -> str:
 
 
 def overrides(register: Row, choices: dict[str, Any]) -> dict[str, Any]:
-    """Causal inputs for a set of choices. The key `policy` names a regime."""
+    """Causal inputs for a set of choices.
+
+    `policy` names a regime. `lab_feedback` is not an input, so `run` handles it.
+    """
     known = {c.name: c for c in CONTROLS}
     specs = assumptions.values(register, "causal")
     out: dict[str, Any] = dict(causal.regime(register, choices.get("policy") or None))
     for name, value in choices.items():
-        if name == "policy" or value is None:
+        if name in ("policy", "lab_feedback") or value is None:
             continue
         if name not in known:
             raise ValueError(f"unknown input {name}")
@@ -202,7 +206,10 @@ def run(register: Row, choices: dict[str, Any] | None = None, n: int = RUNS) -> 
     changed = overrides(register, choices or {})
     # Each input has its own stream, so both runs share every other draw.
     inputs = causal.draw(register, n, changed)
-    full = causal.simulate(register, inputs=inputs)
+    boost = None
+    if (choices or {}).get("lab_feedback"):
+        boost = sdl.build_hardware_boost(sdl.simulate(register, n=n))
+    full = causal.simulate(register, inputs=inputs, hardware_boost=boost)
     supply = causal.simulate(register, causal.SUPPLY_ONLY, inputs=inputs)
     small = {**copy.copy(register), "samples": n}
     trend = np.stack(list(baseline.run(small)["humanoid"].values()), axis=1) * 1000

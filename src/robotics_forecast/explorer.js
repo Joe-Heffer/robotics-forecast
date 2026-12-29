@@ -276,7 +276,7 @@
   function choices() {
     var found = {};
     form.querySelectorAll("select").forEach(function (s) {
-      if (s.value) found[s.name] = s.name === "policy" ? s.value : Number(s.value);
+      if (s.value) found[s.name] = s.name === "policy" || s.name === "lab_feedback" ? s.value : Number(s.value);
     });
     return found;
   }
@@ -324,7 +324,7 @@
       " and for paid robot-hours from " + change("paid_hours") + " million.";
   }
   function link() {
-    var names = Object.keys(choices()).filter(function (n) { return n !== "policy"; });
+    var names = Object.keys(choices()).filter(function (n) { return n !== "policy" && n !== "lab_feedback"; });
     document.getElementById("x-challenge").href = data.challenge +
       (names.length ? "&input=" + encodeURIComponent(names.join(", ")) : "");
   }

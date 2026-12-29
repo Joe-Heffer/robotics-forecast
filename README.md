@@ -22,8 +22,13 @@ uv run robotics-forecast backtest   # test the rival models on past series
 uv run robotics-forecast tournament # apply the decision rule and compare runs to 2035
 uv run robotics-forecast scenarios  # scenario probabilities and what would move them
 uv run robotics-forecast publish    # regenerate scenarios/ and docs/open-unknowns.md
-uv run robotics-forecast score      # Brier scores for resolved predictions
+uv run robotics-forecast sdl        # V2 self-driving laboratories submodel (add --coupled or --gate-test)
+uv run robotics-forecast score      # score resolved predictions against models and outside forecasts
+uv run robotics-forecast propose    # what the models say about logged questions
+uv run robotics-forecast coverage   # questions by topic and horizon
 uv run robotics-forecast build-site # build the static website into _site/
+uv run robotics-forecast check-log  # check the forecast log
+uv run robotics-forecast due        # questions to resolve or reconsider
 uv run pytest
 ```
 
@@ -37,13 +42,13 @@ The live website is published from `main` at [joe-heffer.github.io/robotics-fore
 | `data/` | Observed figures, each with a source |
 | `src/robotics_forecast/` | Model code |
 | `backtests/` | Past series, published forecasts and what happened |
-| `forecasts/` | Append-only prediction log and resolutions |
+| `forecasts/` | Append-only [prediction log](forecasts/README.md), question rules and resolutions |
 | `scenarios/` | [Four scenarios](scenarios/README.md) generated from simulation runs, with signposts |
-| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md), [decision rule](docs/decision-rule.md), [backtest results](docs/backtest-results.md), [open unknowns](docs/open-unknowns.md), [red-team checklist](docs/red-team-checklist.md), [release memos](docs/release-memos.md) |
+| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [self-driving labs (V2)](docs/self-driving-labs.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md), [decision rule](docs/decision-rule.md), [backtest results](docs/backtest-results.md), [open unknowns](docs/open-unknowns.md), [red-team checklist](docs/red-team-checklist.md), [release memos](docs/release-memos.md) |
 
 ## Rules
 
-1. Never edit or delete a row in `forecasts/predictions.csv`. Add a new row with a later date. CI checks this on pull requests.
+1. Never edit or delete a row in any CSV file in `forecasts/`. Add a new row with a later date. CI checks this.
 2. Every assumption is labelled `measured`, `estimated` or `guess`.
 3. Change assumptions through a pull request that gives the reason and the effect on results.
 4. Run `robotics-forecast publish` after changing assumptions, the causal model or signpost evidence. CI fails if the generated pages are out of date.

@@ -12,5 +12,5 @@
 
 * [ ] `uv run pytest` and `uv run robotics-forecast validate` pass
 * [ ] `uv run robotics-forecast publish` has been run, if assumptions, the causal model or signposts changed
-* [ ] No row in `forecasts/predictions.csv` was edited or deleted
+* [ ] No earlier row in `forecasts/` was edited or deleted, and `uv run robotics-forecast check-log` passes
 * [ ] No copyrighted report is included

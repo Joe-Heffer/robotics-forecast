@@ -27,8 +27,10 @@ def test_site_builds_with_every_prediction(tmp_path):
     assert page.count("<h1") == 1
     assert '<a class="skip" href="#main">Skip to content</a>' in page
     assert "Early work." in page
-    for row in scoring.read_csv(ROOT / "forecasts/predictions.csv"):
+    for row in scoring.read_csv(ROOT / "forecasts/questions.csv"):
         assert f'<th scope="row">{row["id"]}</th>' in page
+    assert "F13-causal" not in page
+    assert "Models alone: trend line 58%" in page
 
 
 def test_site_fixes_backtest_units_and_industrial_axis(tmp_path):
@@ -122,7 +124,10 @@ def test_site_renders_revision_history_and_resolved_brier(tmp_path):
             "Updated estimate\n"
         )
     with (proj / "forecasts/resolutions.csv").open("a", encoding="utf-8") as f:
-        f.write("F01,2027-02-01,1,https://example.com/report\n")
+        f.write(
+            "F01,2027-02-01,2027-02-02,1,https://example.com/report,"
+            "Above the threshold.\n"
+        )
 
     page = _build_fast(tmp_path / "out", root=proj)
     assert "1 earlier estimate(s)" in page
@@ -148,3 +153,15 @@ def test_site_includes_scenarios_and_the_explorer(tmp_path):
     inputs = (ROOT / "assumptions.yaml").read_bytes()
     assert (tmp_path / "py/assumptions.yaml").read_bytes() == inputs
     assert (tmp_path / "explorer-worker.js").exists()
+
+
+def test_calibration_curve_appears_after_twenty_results():
+    ids = [f"Q{i}" for i in range(20)]
+    predictions = [{"id": k, "date": "2027-01-01", "probability": "0.7"} for k in ids]
+    results = [
+        {"id": k, "known_on": "2027-02-01", "recorded_on": "2027-02-01", "outcome": o}
+        for k, o in zip(ids, "1" * 14 + "0" * 6, strict=True)
+    ]
+    assert site._calibration_chart(predictions, results[:19]) == ""
+    chart = site._calibration_chart(predictions, results)
+    assert "Mean forecast 70%, observed 70% (n=20)" in chart

@@ -1,10 +1,11 @@
 """Backtest, tournament and sensitivity reports as text, Markdown or JSON."""
 
 import json
+from datetime import date
 from pathlib import Path
 from typing import Any
 
-from . import analysis, causal, history, priorities, rivals
+from . import analysis, causal, forecast_log, history, priorities, rivals, scoring
 from .scenarios import SCENARIOS
 
 FORMATS = ("text", "markdown", "json")
@@ -411,3 +412,142 @@ def scenarios(summary: Row, fmt: str = "text") -> str:
         columns[s.name] = lambda row, i=i: _percent(row["probabilities"][i])
     report.table("signposts", "If a signpost is settled", posts, columns)
     return report.text()
+
+
+def _mean(values: list[float]) -> float:
+    return sum(values) / len(values)
+
+
+def _with_interval(values: list[float], groups: list[str]) -> str:
+    span = scoring.interval(values, groups)
+    text = f"{_mean(values):.3f}"
+    if span is None:
+        return f"{text} (no interval: fewer than {scoring.MIN_GROUPS} groups)"
+    return f"{text} (90% interval {span[0]:.3f} to {span[1]:.3f})"
+
+
+def _versus(pairs: list[tuple[float, float, str]]) -> str:
+    """Mean score of ours and theirs on the same questions, and the difference."""
+    ours, theirs = [a for a, _, _ in pairs], [b for _, b, _ in pairs]
+    gap = _with_interval([a - b for a, b, _ in pairs], [group for _, _, group in pairs])
+    return f"judged {_mean(ours):.3f}, theirs {_mean(theirs):.3f}, difference {gap}"
+
+
+def score(log: forecast_log.Log) -> str:
+    """Scores for every resolved question. Lower is better throughout."""
+    records = scoring.collect(
+        log["predictions.csv"], log["resolutions.csv"], log["questions.csv"]
+    )
+    judged = {s.question: s for s in records if s.model is None}
+    if not judged:
+        return "No predictions have resolved yet."
+    ours = list(judged.values())
+    groups = [s.group for s in ours]
+    count = f"{len(ours)} questions in {len(set(groups))} independent groups"
+    out = [f"Judged forecasts: {count}. Lower scores are better.", ""]
+    out.append(
+        f"{'id':<6}{'forecast':>9}{'answer':>8}{'Brier':>8}{'log':>8}{'daily':>8}"
+    )
+    for s in ours:
+        out.append(
+            f"{s.question:<6}{s.probability:>9.0%}{'yes' if s.outcome else 'no':>8}"
+            f"{s.brier:>8.3f}{s.log:>8.3f}{s.time_weighted:>8.3f}"
+        )
+    out += [
+        "",
+        f"Mean Brier score: {_with_interval([s.brier for s in ours], groups)}",
+        f"Mean log score: {_with_interval([s.log for s in ours], groups)}",
+        "Mean daily Brier score: "
+        + _with_interval([s.time_weighted for s in ours], groups),
+    ]
+
+    pairs = [(s.probability, s.outcome) for s in ours]
+    out += ["", "Calibration"]
+    if len(pairs) < scoring.MIN_CALIBRATION:
+        out.append(f"Shown once {scoring.MIN_CALIBRATION} questions have resolved.")
+    else:
+        parts = scoring.decompose(pairs)
+        out.append(
+            "Brier score {score:.3f} = reliability {reliability:.3f} - resolution "
+            "{resolution:.3f} + uncertainty {uncertainty:.3f} + spread within "
+            "buckets {within:+.3f}".format(**parts)
+        )
+        out.append(f"{'mean forecast':>14}{'happened':>10}{'n':>5}")
+        for p, o, n in scoring.calibration(pairs):
+            out.append(f"{p:>14.0%}{o:>10.0%}{n:>5}")
+
+    first: dict[str, dict] = {}
+    for row in sorted(log["predictions.csv"], key=lambda r: r["date"]):
+        first.setdefault(row["id"], row)
+    topics = {row["id"]: row["topic"] for row in log["topics.csv"]}
+    splits: dict[str, list[scoring.Scored]] = {}
+    for s in ours:
+        for name in (
+            f"{forecast_log.horizon(first[s.question])} term",
+            forecast_log.TOPICS[topics[s.question]],
+        ):
+            splits.setdefault(name, []).append(s)
+    large = {k: v for k, v in splits.items() if len(v) >= scoring.MIN_BREAKDOWN}
+    out += ["", f"Subsets with {scoring.MIN_BREAKDOWN} or more questions"]
+    for name, rows in large.items():
+        text = _with_interval([s.brier for s in rows], [s.group for s in rows])
+        out.append(f"{name}: {text} (n={len(rows)})")
+    if not large:
+        out.append("None.")
+
+    # Each comparison uses the judged forecast in force on the day of the other
+    # one, so that neither side gains from later news.
+    out += ["", "Against each model, on the same questions (Brier score)"]
+    matched: dict[str, list[tuple[float, float, str]]] = {}
+    for s in records:
+        if s.model is None:
+            continue
+        mine = judged[s.question].on(s.history[-1][0])
+        if mine is not None:
+            matched.setdefault(s.model, []).append(
+                (scoring.brier(mine, s.outcome), s.brier, s.group)
+            )
+    for model, rows in matched.items():
+        out.append(f"{model} (n={len(rows)}): {_versus(rows)}")
+    if not matched:
+        out.append("None resolved.")
+
+    out += ["", "Against outside forecasts, on the same questions"]
+    latest_benchmarks: dict[tuple[str, str], dict[str, str]] = {}
+    for row in sorted(log["benchmarks.csv"], key=lambda r: r["recorded_on"]):
+        s = judged.get(row["id"])
+        day = date.fromisoformat(row["recorded_on"])
+        if s and day < s.known:
+            latest_benchmarks[(row["id"], row["forecaster"])] = row
+    outside: dict[str, list[tuple[float, float, str]]] = {}
+    points = []
+    for row in latest_benchmarks.values():
+        s = judged[row["id"]]
+        mine = s.on(date.fromisoformat(row["recorded_on"]))
+        if mine is None:
+            continue
+        if row["kind"] == "probability":
+            theirs = scoring.brier(float(row["value"]), s.outcome)
+            outside.setdefault(row["forecaster"], []).append(
+                (scoring.brier(mine, s.outcome), theirs, s.group)
+            )
+        else:
+            side = (
+                "on the line"
+                if mine == 0.5
+                else "right side"
+                if (mine > 0.5) == bool(s.outcome)
+                else "wrong side"
+            )
+            points.append(
+                f"{row['forecaster']} on {row['id']}: "
+                f"{'right' if int(row['implies']) == s.outcome else 'wrong'} side of "
+                f"the line; judged {mine:.0%}, {side}"
+            )
+    for name, rows in outside.items():
+        out.append(f"{name} (n={len(rows)}): {_versus(rows)}")
+    # A point forecast carries no probability, so it cannot have a Brier score.
+    out += points
+    if not outside and not points:
+        out.append("None resolved.")
+    return "\n".join(out)

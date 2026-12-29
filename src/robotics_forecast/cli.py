@@ -5,6 +5,7 @@ import csv
 import json
 import os
 import sys
+from datetime import date
 from pathlib import Path
 
 import numpy as np
@@ -15,12 +16,15 @@ from . import (
     baseline,
     causal,
     diff,
+    forecast_log,
     history,
     publish,
     reports,
     scenarios,
     scoring,
+    sdl,
     site,
+    translate,
 )
 
 
@@ -42,7 +46,9 @@ def validate(
         warnings_list = assumptions.validate(
             assumptions_path, observations_path, stale_days=stale_days
         )
-        causal.check(assumptions.load(assumptions_path))
+        register = assumptions.load(assumptions_path)
+        causal.check(register)
+        sdl.check(register)
         folder = Path(assumptions_path).parent / "backtests"
         if (folder / history.HISTORY).exists():
             history.load_forecasts(history.load(folder), folder)
@@ -264,22 +270,227 @@ def backtest(path: Path | str) -> None:
         print(f"{label:<20}mean absolute error {error:.1%}")
 
 
-def score(
-    predictions: Path | str = "forecasts/predictions.csv",
-    resolutions: Path | str = "forecasts/resolutions.csv",
-) -> None:
-    scores = scoring.score(
-        scoring.read_csv(predictions),
-        scoring.read_csv(resolutions),
-    )
-    if not scores:
-        print("No predictions have resolved yet.")
+def score(folder: Path | str = "forecasts") -> None:
+    print(reports.score(forecast_log.load(folder)))
+
+
+def coverage(folder: Path | str = "forecasts") -> None:
+    print("Questions by topic and time from first forecast to due date")
+    print(f"\n{'topic':<30}" + "".join(f"{h:>8}" for h in forecast_log.HORIZONS))
+    for topic, cells in forecast_log.coverage(forecast_log.load(folder)).items():
+        print(
+            f"{forecast_log.TOPICS[topic]:<30}"
+            + "".join(f"{len(ids) or '-':>8}" for ids in cells.values())
+        )
+
+
+def propose(args: argparse.Namespace) -> None:
+    """Show each model's answers beside the log. Nothing is written."""
+    log = forecast_log.load(args.forecasts)
+    asked = {row["id"]: row for row in forecast_log.open_questions(log)}
+    rows = [
+        r
+        for r in translate.answers(assumptions.load(args.assumptions), args.samples)
+        if r["id"] in asked
+    ]
+    if args.rows:
+        version = translate.version()
+        writer = csv.writer(sys.stdout, lineterminator="\n")
+        day = forecast_log.today().isoformat()
+        direct = [r for r in rows if r["direct"]]
+        for r in direct:
+            q = asked[r["id"]]
+            reason = f"{translate.MODELS[r['model']]}, unadjusted"
+            writer.writerow(
+                (f"{r['id']}-{r['model']}", day, f"{r['probability']:.2f}")
+                + (q["resolves_by"], q["question"], reason)
+            )
+        print()
+        for r in direct:
+            basis = "Share of runs that answer yes, kept between 0.01 and 0.99"
+            writer.writerow(
+                (f"{r['id']}-{r['model']}", day, "model")
+                + (translate.MODELS[r["model"]], f"{r['model']} {version}", basis)
+            )
         return
-    for key, value in scores.items():
-        print(f"{key}: {value:.3f}")
+    print("Share of runs that answer yes, beside the judged forecast in the log.")
+    print("Related figures are context: the question also needs someone to publish.\n")
+    print(f"{'id':<6}{'model':<10}{'model says':>11}{'logged':>8}  note")
+    for r in rows:
+        logged = float(asked[r["id"]]["probability"])
+        note = "" if r["direct"] else f"Related: {r['note']}"
+        print(f"{r['id']:<6}{r['model']:<10}{r['share']:>11.1%}{logged:>8.0%}  {note}")
+
+
+def check_log(folder: Path | str, base: str | None, since: str | None) -> None:
+    try:
+        found = forecast_log.history_errors(folder, base, since) if base else []
+        found += forecast_log.errors(forecast_log.load(folder))
+    except (OSError, ValueError) as error:
+        found = [str(error)]
+    if found:
+        for message in found:
+            print(f"ERROR: {message}", file=sys.stderr)
+        raise SystemExit(1)
+    print("The forecast log is valid.")
+
+
+def due(args: argparse.Namespace) -> None:
+    log = forecast_log.load(args.forecasts)
+    now = args.today or forecast_log.today()
+    overdue, soon = forecast_log.due(log, now, args.days)
+    print(f"# Forecast log on {now}")
+    for title, rows in (
+        ("Overdue", overdue),
+        (f"Due within {args.days} days", soon),
+    ):
+        print(f"\n## {title}\n")
+        for row in rows:
+            print(f"* {row['id']}, due {row['resolves_by']}: {row['question']}")
+        if not rows:
+            print("None.")
+    answers = translate.answers(assumptions.load(), 10_000)
+    gaps = forecast_log.divergences(log, answers)
+    print(f"\n## A model differs by {forecast_log.MATERIAL_GAP:.0%} or more\n")
+    for row, models in gaps:
+        logged = float(row["probability"])
+        said = ", ".join(
+            f"{translate.MODELS[m['model']].lower()} {m['probability']:.0%}"
+            for m in models
+        )
+        print(f"* {row['id']}: logged {logged:.0%}, {said}. {row['question']}")
+    if not gaps:
+        print("None.")
+    if overdue and args.strict:
+        raise SystemExit(1)
+
+
+def _print_sdl_comparison(title: str, comp: dict) -> None:
+    print(title)
+    print(f"{'metric':<24}{'base p50':>12}{'alt p50':>12}{'change':>10}{'KS':>8}")
+    for name, row in comp["metrics"].items():
+        print(
+            f"{name:<24}{_show(row['base_p50'], 12)}{_show(row['alt_p50'], 12)}"
+            f"{row['pct_change']:>+9.1f}%{row['ks_distance']:>8.3f}"
+        )
+    verdict = "material" if comp["material"] else "not material"
     print(
-        f"Mean Brier score: {sum(scores.values()) / len(scores):.3f} (n={len(scores)})"
+        f"\nMax KS distance: {comp['max_ks_distance']:.3f} "
+        f"(threshold {analysis.MATERIAL_DISTANCE:.2f}: {verdict})"
     )
+
+
+def _print_sdl_table(result: sdl.SDLResult, domain: str) -> None:
+    domains = sdl.DOMAINS if domain == "all" else (domain,)
+    shares = sdl.binding_shares(result.binding)
+    print("Self-driving laboratories (V2 causal submodel)")
+    for dom in domains:
+        d = sdl.DOMAINS.index(dom)
+        print(f"\n=== Domain: {dom} ===")
+        for title, sample in (
+            ("Lab MTBI (operating hours)", result.lab_mtbi[:, :, d]),
+            (
+                "Unattended horizon H95 (operating hours)",
+                result.unattended_horizon[:, :, d],
+            ),
+            (
+                "Validated throughput (E1 exp/week/cell)",
+                result.validated_throughput[:, :, d],
+            ),
+            (
+                "Cost per validated experiment (2026 US$)",
+                result.cost_per_experiment[:, :, d],
+            ),
+            ("Loop time (hours)", result.loop_hours[:, :, d].sum(axis=-1)),
+            ("Leverage (E1 exp/week/FTE)", result.leverage[:, :, d]),
+        ):
+            print(f"\n{title}")
+            print("      " + "".join(f"{year:>9}" for year in sdl.YEARS))
+            for label, line in zip(
+                ("10%", "50%", "90%"), analysis.quantiles(sample), strict=True
+            ):
+                print(f"{label:>6}" + "".join(_show(x) for x in line))
+        print(f"\nBinding bottleneck share ({dom})")
+        print(" " * 16 + "".join(f"{year:>6}" for year in sdl.YEARS))
+        for b, name in enumerate(sdl.BOTTLENECKS):
+            print(f"{name:<16}" + "".join(f"{x:>6.0%}" for x in shares[:, d, b]))
+    print("\nInstalled commercial/national-lab SDL cells (median)")
+    print(f"{'sector':<22}" + "".join(f"{year:>7}" for year in sdl.YEARS))
+    med_cells = analysis.quantiles(result.installed_cells, at=(0.5,))[0]
+    for s, sec in enumerate(sdl.SECTORS):
+        print(
+            f"{sec:<22}"
+            + "".join(f"{med_cells[y, s]:>7.0f}" for y in range(len(sdl.YEARS)))
+        )
+
+
+def run_sdl(args: argparse.Namespace) -> None:
+    if args.no_feedback and not args.coupled:
+        raise ValueError("--no-feedback needs --coupled")
+    if args.domain != "all" and (args.coupled or args.gate_test):
+        raise ValueError("--domain applies only to the standalone SDL model")
+    register = assumptions.load(args.assumptions)
+    if args.gate_test:
+        payload = sdl.gate_test(register, n=args.samples)
+        if args.format == "json":
+            json.dump(payload, sys.stdout, indent=1)
+            print()
+            return
+        if args.format == "csv":
+            fields = ["metric", "base_p50", "alt_p50", "pct_change", "ks_distance"]
+            writer = csv.DictWriter(sys.stdout, fields, lineterminator="\n")
+            writer.writeheader()
+            for name, row in payload["metrics"].items():
+                writer.writerow({"metric": name, **row})
+            return
+        _print_sdl_comparison(
+            f"SDL Gate Test: best-case hardware shock from {payload['start_year']} "
+            "(vs V1 default)\n",
+            payload,
+        )
+        return
+    if args.coupled:
+        coupled = sdl.simulate_coupled(
+            register, feedback=not args.no_feedback, n=args.samples
+        )
+        if args.format == "json":
+            payload = {
+                "feedback_enabled": coupled.feedback_enabled,
+                "comparison": coupled.comparison,
+                "sdl": sdl.summary(coupled.sdl),
+            }
+            json.dump(payload, sys.stdout, indent=1)
+            print()
+            return
+        if args.format == "csv":
+            fields = ["metric", "base_p50", "alt_p50", "pct_change", "ks_distance"]
+            writer = csv.DictWriter(sys.stdout, fields, lineterminator="\n")
+            writer.writeheader()
+            for name, row in coupled.comparison["metrics"].items():
+                writer.writerow({"metric": name, **row})
+            return
+        mode = "ON" if coupled.feedback_enabled else "OFF"
+        _print_sdl_comparison(
+            f"Coupled V1+V2 simulation (recursive SDL feedback: {mode})\n",
+            coupled.comparison,
+        )
+        return
+    result = sdl.simulate(register, n=args.samples)
+    if args.format == "table":
+        _print_sdl_table(result, args.domain)
+        return
+    rows = sdl.summary(result)
+    if args.domain != "all":
+        rows = [row for row in rows if row["domain"] == args.domain]
+    if args.format == "json":
+        json.dump(rows, sys.stdout, indent=1)
+        print()
+        return
+    names = ["metric", "year", "domain", "sector", "bottleneck", "unit"]
+    names += ["p10", "p50", "p90", "share"]
+    writer = csv.DictWriter(sys.stdout, names, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
 
 
 def _positive(text: str) -> int:
@@ -433,18 +644,39 @@ def main(argv: list[str] | None = None) -> None:
         "--check", action="store_true", help="Fail if a page is out of date"
     )
 
-    score_parser = subparsers.add_parser(
-        "score", help="Compute Brier scores for resolved predictions"
+    for name, text in (
+        ("score", "Score resolved questions against models and outside forecasts"),
+        ("coverage", "Count questions by topic and horizon"),
+        ("propose", "Show what the models say about questions in the log"),
+    ):
+        sub = subparsers.add_parser(name, help=text)
+        sub.add_argument("--forecasts", default="forecasts", help="Log folder")
+        if name == "propose":
+            sub.add_argument("--assumptions", default="assumptions.yaml")
+            sub.add_argument("--samples", type=_positive, help="Causal model runs")
+            sub.add_argument(
+                "--rows",
+                action="store_true",
+                help="Print rows for predictions.csv, then for provenance.csv",
+            )
+
+    log_parser = subparsers.add_parser(
+        "check-log", help="Check the forecast log for errors and altered rows"
     )
-    score_parser.add_argument(
-        "--predictions",
-        default="forecasts/predictions.csv",
-        help="Path to predictions CSV",
+    log_parser.add_argument("--forecasts", default="forecasts", help="Log folder")
+    log_parser.add_argument("--base", help="Commit whose rows must be unchanged")
+    log_parser.add_argument(
+        "--since", help="Commit whose date is the earliest allowed for new rows"
     )
-    score_parser.add_argument(
-        "--resolutions",
-        default="forecasts/resolutions.csv",
-        help="Path to resolutions CSV",
+
+    due_parser = subparsers.add_parser(
+        "due", help="List questions to resolve, and forecasts to reconsider"
+    )
+    due_parser.add_argument("--forecasts", default="forecasts", help="Log folder")
+    due_parser.add_argument("--days", type=_positive, default=90)
+    due_parser.add_argument("--today", type=date.fromisoformat, help="YYYY-MM-DD")
+    due_parser.add_argument(
+        "--strict", action="store_true", help="Fail if any question is overdue"
     )
 
     site_parser = subparsers.add_parser("build-site", help="Build the static site")
@@ -453,6 +685,38 @@ def main(argv: list[str] | None = None) -> None:
         "--samples",
         type=_positive,
         help="Override causal sample count when building the site",
+    )
+
+    sdl_parser = subparsers.add_parser(
+        "sdl",
+        help="Run the V2 SDL submodel, gate test, or coupled V1+V2 run",
+    )
+    sdl_parser.add_argument("--assumptions", default="assumptions.yaml")
+    sdl_parser.add_argument("--samples", type=_positive, help="Number of runs")
+    sdl_parser.add_argument(
+        "--domain",
+        choices=("all", *sdl.DOMAINS),
+        default="all",
+        help="Filter standalone SDL output to one domain",
+    )
+    sdl_mode = sdl_parser.add_mutually_exclusive_group()
+    sdl_mode.add_argument(
+        "--coupled",
+        action="store_true",
+        help="Run coupled V1+V2 simulation comparing recursive feedback on vs off",
+    )
+    sdl_parser.add_argument(
+        "--no-feedback",
+        action="store_true",
+        help="Disable recursive hardware feedback when running --coupled",
+    )
+    sdl_mode.add_argument(
+        "--gate-test",
+        action="store_true",
+        help="Run the Issue #6 best-case hardware shock gate test on V1",
+    )
+    sdl_parser.add_argument(
+        "--format", choices=("table", "json", "csv"), default="table"
     )
 
     args = parser.parse_args(argv)
@@ -501,7 +765,25 @@ def main(argv: list[str] | None = None) -> None:
             parser.error(str(error))
     elif args.command == "publish":
         run_publish(args.check)
+    elif args.command == "sdl":
+        try:
+            run_sdl(args)
+        except ValueError as error:
+            parser.error(str(error))
+    elif args.command == "check-log":
+        if args.since and not args.base:
+            log_parser.error("--since needs --base")
+        check_log(args.forecasts, args.base, args.since)
+    elif args.command == "due":
+        due(args)
     elif args.command == "build-site":
         print(f"Wrote {site.build('.', args.out, causal_samples=args.samples)}")
+    elif args.command == "propose":
+        try:
+            propose(args)
+        except ValueError as error:
+            parser.error(str(error))
+    elif args.command == "coverage":
+        coverage(args.forecasts)
     else:
-        score(args.predictions, args.resolutions)
+        score(args.forecasts)

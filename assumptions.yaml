@@ -532,3 +532,276 @@ policy_regimes:
       purchase_subsidy: {china: 0.1, us: 0.25, europe: 0.25}
     status: guess
     rationale: The US and Europe pay a quarter of the price.
+
+# Self-driving laboratories (V2 autonomous science track, issues #6, #22-#24).
+# Kept separate from V1 groups so existing baseline and causal outputs are unchanged.
+sdl:
+  # Reliability and unattended operation
+  lab_mtbi_2026:
+    value: {p10: 4.0, p90: 24.0}
+    status: estimated
+    last_verified: 2026-12-29
+    source: "Colour-mixing testbed: https://arxiv.org/abs/2611.11690 Volk & Abolhasani: https://pmc.ncbi.nlm.nih.gov/articles/PMC10866889/"
+    rationale: Mean operating hours between unplanned human interventions in 2026. Anchored to colour-mixing lower bound (>8h, T/3 rule) and flow-reactor unassisted horizon (~48h precursor limit). See data/sdl_observations.csv.
+  lab_mtbi_annual_growth:
+    value: {p10: 1.15, p90: 1.70}
+    status: guess
+    rationale: Yearly multiple in Lab MTBI from better exception handling, vision-language recovery and hardware standardisation.
+  lab_mtbi_ceiling:
+    value: {p10: 72.0, p90: 1000.0}
+    status: guess
+    rationale: Long-run ceiling on Lab MTBI (hours), reflecting unmodeled reagent degradation, instrument drift and maintenance.
+  lab_data_exponent:
+    value: {low: 0.0, mode: 0.08, high: 0.25}
+    status: guess
+    rationale: Elasticity of Lab MTBI to cumulative validated experiments across installed SDLs.
+  availability:
+    value: 0.90
+    status: guess
+    rationale: Share of scheduled hours left after calibration and scheduled instrument maintenance, before unplanned interventions and restocking.
+  intervention_minutes:
+    value: {p10: 10.0, p90: 45.0}
+    status: guess
+    rationale: Researcher/technician minutes needed to recover one unplanned lab fault (clogs, spilled vials, jammed racks, instrument errors).
+  response_minutes:
+    value: 30.0
+    status: guess
+    rationale: Average wait time for a human to respond to a fault across overnight and weekend operation.
+  planned_touches_per_day_2026:
+    value: 2.0
+    status: guess
+    rationale: Planned human visits per operating day to restock consumables, precursors, reagents and clear waste.
+  planned_touches_decay:
+    value: 0.90
+    status: guess
+    rationale: Annual multiple reducing planned restocking touches as bulk reagent dispensers and mobile transfer improve.
+  restock_minutes:
+    value: 20.0
+    status: guess
+    rationale: Average scheduled downtime and labour minutes per planned restocking visit.
+
+  # Four-stage closed-loop capacities (experiments/week per SDL cell, 2026)
+  stage_throughput_2026:
+    value:
+      materials:
+        plan: 2000
+        prepare: 80
+        characterise: 95
+        update: 1500
+      chemistry:
+        plan: 2500
+        prepare: 140
+        characterise: 120
+        update: 2000
+      batteries:
+        plan: 2000
+        prepare: 70
+        characterise: 55
+        update: 1500
+      biology:
+        plan: 4000
+        prepare: 1100
+        characterise: 800
+        update: 2500
+    status: guess
+    last_verified: 2026-12-29
+    source: "Liverpool: https://strathprints.strath.ac.uk/74759/ OpenAI & Ginkgo: https://cdn.openai.com/pdf/5a12a3bc-96b7-4e07-9386-db6ee5bb2ed9/using-a-gpt-5-driven-autonomous-lab-to-optimize-the-cost-and-titer-of-cell-free-protein-synthesis.pdf"
+    rationale: Weekly single-cell capacity by loop stage. Biology anchored to OpenAI/Ginkgo (~1,100 reactions/week); chemistry/materials/batteries scaled to bench/mobile-manipulator workflows and analytical turnaround.
+  stage_annual_growth:
+    value:
+      plan: {low: 1.25, mode: 1.50, high: 1.90}
+      prepare: {low: 1.15, mode: 1.30, high: 1.55}
+      characterise: {low: 1.08, mode: 1.18, high: 1.35}
+      update: {low: 1.25, mode: 1.50, high: 1.90}
+    status: guess
+    rationale: Yearly capacity multiple per stage. Software planning/update scales faster than physical prep, which in turn scales faster than physical analytical instrumentation (XRD, EIS, LC-MS, cycling).
+  stage_ceiling:
+    value:
+      materials:
+        plan: 50000
+        prepare: 1200
+        characterise: 450
+        update: 40000
+      chemistry:
+        plan: 60000
+        prepare: 2000
+        characterise: 650
+        update: 50000
+      batteries:
+        plan: 50000
+        prepare: 1000
+        characterise: 260
+        update: 40000
+      biology:
+        plan: 100000
+        prepare: 15000
+        characterise: 5000
+        update: 80000
+    status: guess
+    rationale: Physical single-cell ceilings per stage, capturing why characterisation and validation replace robot motion as the binding bottleneck over time.
+  stage_loop_hours_2026:
+    value:
+      materials: {plan: 0.2, prepare: 8.0, characterise: 10.0, update: 0.5}
+      chemistry: {plan: 0.2, prepare: 4.0, characterise: 5.0, update: 0.5}
+      batteries: {plan: 0.2, prepare: 8.0, characterise: 24.0, update: 0.5}
+      biology: {plan: 0.3, prepare: 6.0, characterise: 12.0, update: 0.5}
+    status: guess
+    rationale: Wall-clock turnaround hours per closed-loop iteration across plan, prepare, characterise and update (parallel plates raise throughput without shrinking loop time).
+
+  # Downstream ceilings and reproducibility
+  reagent_ceiling_2026:
+    value:
+      materials: 260
+      chemistry: 380
+      batteries: 220
+      biology: 2400
+    status: guess
+    rationale: Weekly validated-scale experiment ceiling set by specialty precursor, consumable and supply-chain lead times per cell.
+  reagent_ceiling_growth:
+    value: {low: 1.05, mode: 1.12, high: 1.22}
+    status: guess
+    rationale: Annual expansion multiple of reagent/consumable supply ceilings.
+  regulation_ceiling:
+    value:
+      materials: 900
+      chemistry: 750
+      batteries: 320
+      biology: 1800
+    status: guess
+    rationale: Weekly throughput ceiling imposed by safety certification, waste handling, biosafety review and external validation requirements.
+  survival_rate:
+    value:
+      materials: {low: 0.72, mode: 0.88, high: 0.95}
+      chemistry: {low: 0.70, mode: 0.85, high: 0.95}
+      batteries: {low: 0.65, mode: 0.82, high: 0.93}
+      biology: {low: 0.55, mode: 0.72, high: 0.88}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12872444/
+    rationale: Share of reported SDL hits holding up under re-analysis (E1 survival rate). Materials mode anchored near the corrected A-Lab 2026 re-analysis (36/40 = 90%); lower modes in biology reflect higher assay variability.
+
+  # Wet-lab economics and commercial R&D adoption
+  researcher_hourly_cost:
+    value: {low: 45.0, mode: 65.0, high: 95.0}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://www.bls.gov/ooh/life-physical-and-social-science/chemists-and-materials-scientists.htm
+    rationale: Global blended fully loaded hourly cost of wet-lab R&D staff, anchored to BLS May 2025 US chemists ($91,240/yr, ~$61/hr loaded) and materials scientists ($117,790/yr, ~$79/hr loaded). See data/sdl_economics.csv.
+  fte_per_cell_2026:
+    value: {low: 1.5, mode: 2.5, high: 4.5}
+    status: guess
+    rationale: Full-time-equivalent staff per SDL cell in 2026, counting operators, engineers, analysts and remote monitors as well as scientists.
+  fte_floor_per_cell:
+    value: 0.4
+    status: guess
+    rationale: Minimum FTE monitoring, maintenance and exception-handling burden per cell even at high autonomy.
+  cell_capex_2026:
+    value: {p10: 250000, p90: 1200000}
+    status: guess
+    rationale: Total installed capex per closed-loop SDL workcell (2026 US$), including manipulator/handler, synthesis stations and analytical integration. See data/sdl_economics.csv.
+  cell_life_years:
+    value: 7.0
+    status: guess
+    rationale: Depreciation life of an SDL workcell (years).
+  maintenance_share:
+    value: 0.12
+    status: guess
+    rationale: Annual service, calibration and spare-parts cost as a share of installed capex.
+  discount_rate:
+    value: 0.10
+    status: guess
+    rationale: Real cost of capital for R&D infrastructure.
+  facility_weekly_cost:
+    value: 1500.0
+    status: guess
+    rationale: Weekly lab space, HVAC, glove-box gas, waste disposal and IT/compute overhead per cell (2026 US$).
+  reagent_cost_per_experiment:
+    value:
+      materials: 18.0
+      chemistry: 12.0
+      batteries: 22.0
+      biology: 35.0
+    status: guess
+    rationale: Direct precursors, solvents, substrates, assay kits and disposable tips per experiment (2026 US$). See data/sdl_economics.csv.
+  acceleration_factor:
+    value: {p10: 2.5, p90: 12.0}
+    status: estimated
+    last_verified: 2026-12-29
+    source: https://arxiv.org/abs/2508.06642
+    rationale: Active-learning sample-efficiency speedup relative to manual/random baselines, centred near the 2025 literature review median of 6x (wide range).
+  discovery_value_per_validated_exp:
+    value:
+      pharma: 45.0
+      batteries_materials: 140.0
+      specialty_chemicals: 75.0
+      national_labs: 90.0
+    status: guess
+    rationale: Expected R&D value per E1 validated experiment (2026 US$) before applying the active-learning acceleration factor, used to compute discovery ROI.
+  addressable_sdl_cells:
+    value:
+      pharma: 3500
+      batteries_materials: 2000
+      specialty_chemicals: 2500
+      national_labs: 800
+    status: guess
+    rationale: Worldwide addressable commercial and national-lab SDL workcells through 2035.
+  installed_sdl_cells_2026:
+    value:
+      pharma: 80
+      batteries_materials: 45
+      specialty_chemicals: 40
+      national_labs: 35
+    status: guess
+    rationale: Estimated installed closed-loop SDL workcells in 2026 across sectors (no worldwide census exists).
+  sdl_adoption_external:
+    value: {p10: 0.01, p90: 0.06}
+    status: guess
+    rationale: Bass model external adoption rate for SDL cells meeting discovery ROI threshold.
+  sdl_adoption_imitation:
+    value: {p10: 0.15, p90: 0.50}
+    status: guess
+    rationale: Bass model imitation rate as peer R&D organisations adopt SDLs.
+  sdl_roi_threshold:
+    value: {low: 1.5, mode: 2.5, high: 4.0}
+    status: guess
+    rationale: Discovery ROI multiple (annual discovery value / annual cell total cost) at which half of addressable labs adopt.
+  sdl_roi_spread:
+    value: 0.5
+    status: guess
+    rationale: Log standard deviation of ROI thresholds across R&D buyers.
+
+  # Recursive hardware feedback from SDL discoveries into V1 robotics
+  lab_to_fab_delay_years:
+    value: {low: 3, mode: 5, high: 7}
+    status: guess
+    rationale: Years from validated lab discovery (batteries, magnets, lightweight materials) to qualified mass-manufactured robotics component.
+  battery_availability_elasticity:
+    value: {low: 0.0, mode: 0.012, high: 0.03}
+    status: guess
+    rationale: Fractional gain in robot availability (less charging downtime) per log-unit increase in cumulative battery SDL validated experiments.
+  battery_life_elasticity:
+    value: {low: 0.0, mode: 0.03, high: 0.07}
+    status: guess
+    rationale: Fractional gain in mobile robot service life per log-unit increase in cumulative battery SDL validated experiments.
+  materials_cost_floor_elasticity:
+    value: {low: 0.0, mode: 0.04, high: 0.10}
+    status: guess
+    rationale: Fractional reduction in BOM cost floor share per log-unit increase in cumulative materials SDL validated experiments.
+  actuator_speed_elasticity:
+    value: {low: 0.0, mode: 0.025, high: 0.06}
+    status: guess
+    rationale: Fractional gain in mobile robot relative speed limit per log-unit increase in cumulative materials/magnet SDL validated experiments.
+  hardware_mtbi_ceiling_elasticity:
+    value: {low: 0.0, mode: 0.06, high: 0.15}
+    status: guess
+    rationale: Fractional gain in MTBI ceiling per log-unit increase in combined battery and materials SDL validated experiments (more durable actuators, thermal materials and batteries).
+  max_hardware_improvement:
+    value:
+      availability: 0.10
+      cost_floor_reduction: 0.35
+      speed_limit: 0.25
+      mtbi_ceiling: 0.60
+      service_life: 0.30
+    status: guess
+    rationale: Hard caps on cumulative recursive SDL-driven improvements to V1 hardware parameters over the 2026-2035 window.
+

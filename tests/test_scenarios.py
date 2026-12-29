@@ -12,6 +12,7 @@ from robotics_forecast import (
     explorer,
     publish,
     scenarios,
+    sdl,
 )
 
 ROOT = Path(__file__).parent.parent
@@ -75,7 +76,7 @@ def _project(tmp_path, rows="", resolutions=""):
     (tmp_path / "forecasts").mkdir()
     head = "signpost,date,outcome,confidence,evidence\n"
     (tmp_path / "scenarios/signposts.csv").write_text(head + rows)
-    head = "id,resolved_on,outcome,evidence\n"
+    head = "id,known_on,recorded_on,outcome,evidence,notes\n"
     (tmp_path / "forecasts/resolutions.csv").write_text(head + resolutions)
     return tmp_path
 
@@ -85,12 +86,19 @@ def test_records_use_the_log_unless_the_file_has_a_row(tmp_path):
         tmp_path,
         "S01,2028-02-01,0,0.8,https://a.example\n"
         "S01,2028-03-01,1,0.9,https://b.example\n",
-        "F06,2028-01-01,1,https://c.example\nF11,2028-01-01,0,https://d.example\n",
+        "F06,2028-01-01,2028-01-02,0,https://c.example,\n"
+        "F06,2028-01-01,2028-02-02,1,https://c.example,Correction\n"
+        "F11,2028-01-01,2028-01-02,0,https://d.example,\n",
     )
     records = scenarios.load_records(root)
     assert set(records) == {"S01", "S09"}
     assert (records["S01"]["outcome"], records["S01"]["confidence"]) == (1, 0.9)
     assert records["S09"]["outcome"] == 1
+
+
+def test_void_results_settle_nothing(tmp_path):
+    row = "F06,2028-01-01,2028-01-02,void,https://c.example,\n"
+    assert scenarios.load_records(_project(tmp_path, resolutions=row)) == {}
 
 
 @pytest.mark.parametrize(
@@ -188,6 +196,14 @@ def test_every_explorer_choice_changes_something(register):
             assert changed["models"]["trend"] == base["models"]["trend"]
     for policy in register["policy_regimes"]:
         assert explorer.overrides(register, {"policy": policy})
+
+
+def test_lab_feedback_matches_the_coupled_model(register):
+    shown = explorer.run(register, {"lab_feedback": "on"}, n=500)
+    coupled = sdl.simulate_coupled(register, n=500).v1_on
+    median = np.median(coupled.humanoid_shipments[:, -1]) * 1000
+    assert shown["kpis"]["shipments"]["p50"][-1] == pytest.approx(median, rel=0.02)
+    assert shown["kpis"] != explorer.run(register, n=500)["kpis"]
 
 
 @pytest.mark.parametrize("choices", [{"nope": 1}, {"wage": 7}, {"policy": "nope"}])

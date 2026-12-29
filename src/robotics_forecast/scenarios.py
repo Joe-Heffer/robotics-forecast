@@ -273,12 +273,15 @@ def load_records(root: Path | str = ".") -> dict[str, Row]:
     known = {s.id for s in SIGNPOSTS}
     path = root / "forecasts/resolutions.csv"
     if path.exists():
-        answers = {r["id"]: r for r in scoring.read_csv(path)}
+        # A correction is a later row for the same question. Void answers count for
+        # nothing.
+        rows = sorted(scoring.read_csv(path), key=lambda r: r["recorded_on"])
+        answers = {r["id"]: r for r in rows}
         for post in SIGNPOSTS:
             row = answers.get(post.question)
             if row and row["outcome"] in ("0", "1"):
                 records[post.id] = {
-                    "date": row["resolved_on"],
+                    "date": row["known_on"],
                     "outcome": int(row["outcome"]),
                     "confidence": RESOLUTION_CONFIDENCE,
                     "evidence": row["evidence"],
