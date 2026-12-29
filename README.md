@@ -1,15 +1,10 @@
 # Robotics Forecast
 
-A model of the development of advanced robotics technology and production.
+[![CI](https://github.com/Joe-Heffer/robotics-forecast/actions/workflows/ci.yml/badge.svg)](https://github.com/Joe-Heffer/robotics-forecast/actions/workflows/ci.yml)
 
-The aim is a causal model, with uncertainty, of the forces that set the pace of robotics: capability, unit economics, demand, supply, capital and policy. Version 1 covers humanoids and mobile manipulators in factories and warehouses to 2035, for China, the US and Europe.
+**A model of the development of advanced robotics technology and production.**
 
-## Status
-
-* **Working:** a trend-line baseline, a forecast log with 20 predictions, scoring, and one backtest of published forecasts.
-* **Not built yet:** the causal model described in [docs/causal-model.md](docs/causal-model.md).
-
-The baseline growth rates are guesses. The baseline exists so that the causal model has something to beat.
+The aim is a causal model, with uncertainty, of the forces that set the pace of robotics: capability, unit economics, demand, supply, capital and policy. It covers humanoids and mobile manipulators in factories and warehouses to 2035, for China, the US and Europe.
 
 ## Quick start
 
@@ -18,7 +13,6 @@ uv sync
 uv run robotics-forecast simulate   # baseline quantiles
 uv run robotics-forecast backtest   # errors in past published forecasts
 uv run robotics-forecast score      # Brier scores for resolved predictions
-uv run robotics-forecast build-site  # static site in _site/
 uv run pytest
 ```
 
@@ -33,10 +27,6 @@ uv run pytest
 | `forecasts/` | Append-only prediction log and resolutions |
 | `scenarios/` | Narratives drawn from simulation runs (empty for now) |
 | `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md) |
-
-## Site
-
-`build-site` generates one page from the data in this repository. To publish it, set Settings → Pages → Source to “GitHub Actions”, then run the **Publish site** workflow by hand.
 
 ## Rules
 
