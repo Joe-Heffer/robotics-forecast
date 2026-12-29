@@ -10,7 +10,7 @@ These results come from the first version of the [causal model](causal-model.md#
 
 | Result (10%, 50%, 90%) | 2030 | 2035 |
 |---|---|---|
-| Humanoid shipments, all uses, thousands | 126, 243, 413 | 345, 955, 2,712 |
+| Humanoid shipments, all uses, thousands | 125, 243, 413 | 342, 951, 2,737 |
 | Trend line, same series | 104, 293, 813 | 124, 959, 7,424 |
 
 The causal range is narrower than the trend line’s because supply limits cap the fast runs. That is a disagreement between models and no sign that the causal model is more accurate.
@@ -37,7 +37,7 @@ A part counts as material if removing or adding it moves humanoid shipments or p
 |---|---|---|---|
 | No supply limits | 0.28 | 0.17 | Yes |
 | No cost loop | 0.19 | 0.10 | Yes |
-| Supply only (capability held at 2026) | 0.10 | 0.74 | Yes, for paid hours |
+| Supply only (capability held at 2026) | 0.10 | 0.73 | Yes, for paid hours |
 | Capital loop in place of the random slump | 0.09 | 0.03 | No |
 | No data loop | 0.01 | 0.06 | No |
 | No slump | 0.05 | 0.02 | No |
@@ -56,8 +56,8 @@ Rank correlation with the result, from `robotics-forecast sensitivity`:
 
 | Result | Inputs that matter most |
 |---|---|
-| Humanoid shipments, 2035 | Growth in other uses (0.60), growth limit for components (0.27) |
-| Paid autonomous hours, 2035 | Adoption without imitation (0.38), work available (0.29), yearly `MTBI` growth (0.26), integration cost (−0.25) |
+| Humanoid shipments, 2035 | Growth in other uses (0.59), growth limit for components (0.27) |
+| Paid autonomous hours, 2035 | Adoption without imitation (0.37), work available (0.29), yearly `MTBI` growth (0.26), integration cost (−0.25) |
 | US cost per useful hour, 2035 | Scheduled hours (−0.33), yearly `MTBI` growth (−0.32), 2026 production cost (0.32) |
 | `MTBI`, 2035 | Yearly growth (0.59), ceiling (0.58) |
 

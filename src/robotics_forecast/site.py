@@ -22,6 +22,8 @@ from . import (
     causal,
     decision,
     explorer,
+    history,
+    priorities,
     rivals,
     scenarios,
     scoring,
@@ -1015,6 +1017,52 @@ def _sensitivity_block(
         (2, 3, 4, 5),
     )
 
+    signs = {r["input"]: r for r in sens_rows}
+
+    def _share_cell(row: dict[str, Any], measure: str) -> str:
+        val = row[measure]
+        if val < 0.005:
+            return "—"
+        lowers = signs[row["input"]][f"{measure}_2035"] < 0
+        return f"{val:.0%}" + (" (−)" if lowers else "")
+
+    priority_rows = []
+    for rank, r in enumerate(analysis.leading(sens_rows, 2035), start=1):
+        lead = priorities.lead(r["input"])
+        issue_url = f"{priorities.REPOSITORY}{lead.issue}"
+        priority_rows.append(
+            (
+                f"{rank}. <code>{escape(r['input'])}</code>",
+                f'<span class="tag {r["status"]}">{r["status"]}</span>',
+                f"{r['mean']:.0%}",
+                _share_cell(r, "shipments"),
+                _share_cell(r, "paid_hours"),
+                _share_cell(r, "us_cost"),
+                _share_cell(r, "mtbi"),
+                f'<a href="{_attr(issue_url)}" target="_blank" '
+                f'rel="noopener noreferrer">#{lead.issue}</a>',
+                escape(lead.feasibility),
+                escape(lead.evidence),
+            )
+        )
+    priority_table = _table(
+        "Top 10 guesses and estimates by 2035 variance share",
+        [
+            "Input",
+            "Status",
+            "Mean share",
+            "Shipments",
+            "Paid hours",
+            "US cost",
+            "MTBI",
+            "Task",
+            "Feasibility",
+            "Evidence",
+        ],
+        priority_rows,
+        (2, 3, 4, 5, 6),
+    )
+
     html = (
         '<div class="chart-card">'
         '<h3 class="chart-title" style="margin-top:0">'
@@ -1027,7 +1075,9 @@ def _sensitivity_block(
         "<figcaption>Rankings depend on the prior ranges given to each input. Fixed "
         "values (such as wages and tariffs) cannot appear here.</figcaption>"
         "<details><summary>Sensitivity analysis: top 15 table</summary>"
-        f"{full_table}</details></div>"
+        f"{full_table}</details>"
+        "<details><summary>Research priorities (2035 variance share)</summary>"
+        f"{priority_table}</details></div>"
     )
     return html, payload
 
@@ -1503,7 +1553,13 @@ def _predictions_block(
     return f'{controls}<div class="stack">{table}{empty}</div>'
 
 
-def _backtest_block(rows: list[dict[str, str]]) -> str:
+def _backtest_block(
+    rows: list[dict[str, str]],
+    bt_winners: list[dict[str, Any]],
+    bt_published: list[dict[str, Any]],
+    bt_learning: list[dict[str, Any]],
+    assumed_learning_rate: str,
+) -> str:
     years = [int(r["year"]) for r in rows]
     chart = Chart(years, [400, 500, 600, 700], fmt=_num_short)
     series = [
@@ -1535,6 +1591,84 @@ def _backtest_block(rows: list[dict[str, str]]) -> str:
         ],
         (1, 2, 3),
     )
+
+    winner_table = _table(
+        "Best supported model on past series",
+        ["Output", "Years ahead", "Model", "Rung"],
+        [
+            (
+                escape(r["output"]),
+                str(r["horizon"]),
+                escape(r["model"]),
+                str(rivals.RUNGS[r["model"]]),
+            )
+            for r in bt_winners
+        ],
+        (1, 3),
+    )
+    tournament_card = (
+        '<div class="chart-card">'
+        '<h3 class="chart-title" style="margin-top:0">Rival model tournament</h3>'
+        '<p class="chart-sub">Best-supported model under the '
+        f'<a href="{REPO}/blob/main/docs/decision-rule.md" target="_blank" '
+        'rel="noopener noreferrer">decision rule</a> (see '
+        f'<a href="{REPO}/blob/main/docs/backtest-results.md" target="_blank" '
+        'rel="noopener noreferrer">full backtest results</a>). A challenger must cut '
+        f"CRPS by {rivals.MIN_GAIN:.0%}, win in most domains, and cover at least "
+        f"{rivals.MIN_DOMAINS} domains and {rivals.MIN_WINDOWS} non-overlapping "
+        "windows. The full causal model has no historical backtest yet and cannot "
+        "win here.</p>"
+        f"{winner_table}"
+        "</div>"
+    )
+
+    pub_table = _table(
+        "Published forecasts vs. no change",
+        [
+            "Series",
+            "Forecaster",
+            "Forecasts",
+            "Vintages",
+            "MAPE",
+            "No change",
+            "Too high",
+        ],
+        [
+            (
+                escape(f"{r['domain']}: {r['series']}".replace("_", " ")),
+                escape(r["forecaster"]),
+                str(r["forecasts"]),
+                str(r["vintages"]),
+                f"{r['mape']:.0%}",
+                f"{r['no_change_mape']:.0%}",
+                f"{r['too_high']:.0%}",
+            )
+            for r in bt_published
+        ],
+        (2, 3, 4, 5, 6),
+    )
+
+    learn_table = _table(
+        "Empirical learning rates (cost drop per doubling of output)",
+        ["Series", "Years", "10%", "50%", "90%"],
+        [
+            (
+                escape(f"{r['domain']}: {r['series']}".replace("_", " ")),
+                escape(r["years"]),
+                f"{r['p10']:.0%}",
+                f"{r['p50']:.0%}",
+                f"{r['p90']:.0%}",
+            )
+            for r in bt_learning
+        ],
+        (2, 3, 4),
+    )
+
+    covers_items = "".join(
+        f"<li><strong>{escape(model)}:</strong> {escape(text)}.</li>"
+        for model, text in rivals.COVERS.items()
+    )
+
     return (
         '<div class="stat-strip">'
         '<div class="stat-pill"><span>IFR 2022 forecast MAPE</span>'
@@ -1550,10 +1684,21 @@ def _backtest_block(rows: list[dict[str, str]]) -> str:
         "Weak evidence: one forecast over four years.</p>"
         f"<figure>{_legend(*((c, t) for _, c, t in series))}"
         f"{chart.svg(name, 'Observed vs IFR 2022 and no-change baseline', marks)}"
-        "<figcaption>Both the baseline and the causal model still need broader "
-        "historical S-curve backtests (issue 16) before claiming forecast "
-        "skill.</figcaption></figure>"
+        "<figcaption>One vintage alone is weak evidence; see the multi-domain "
+        "historical backtest suite and rival model tournament below.</figcaption>"
+        "</figure>"
         f"<details><summary>Backtest: data table</summary>{table}</details></div>"
+        f"{tournament_card}"
+        '<div class="chart-card">'
+        "<details><summary>Published forecasts vs. no change</summary>"
+        f"{pub_table}</details>"
+        "<details><summary>Empirical learning rates</summary>"
+        f"{learn_table}"
+        f'<p class="chart-sub">Learning rate the causal model assumes for robots: '
+        f"<code>{escape(assumed_learning_rate)}</code>.</p></details>"
+        "<details><summary>What the tests cover</summary>"
+        f'<ul class="clean-list">{covers_items}</ul></details>'
+        "</div>"
     )
 
 
@@ -1699,11 +1844,13 @@ def render(
     *,
     causal_samples: int | None = None,
     compare_samples: int | None = None,
+    backtest_draws: int | None = None,
 ) -> str:
     root = Path(root)
     register = assumptions.load(root / "assumptions.yaml")
     n_causal = causal_samples or int(register["causal_samples"])
     n_compare = compare_samples or min(4_000, n_causal)
+    n_backtest = backtest_draws or rivals.DRAWS
 
     base_runs = baseline.run(register)
     industrial_base = _quantiles_dict(base_runs["industrial"])
@@ -1730,6 +1877,16 @@ def render(
 
     sens_rows = analysis.sensitivity(register, causal_result)
     compare_rows = analysis.compare(register, n=n_compare)
+
+    bt_series = history.load(root / "backtests")
+    bt_forecasts = history.load_forecasts(bt_series, root / "backtests")
+    bt_rows = rivals.backtest(register, bt_series, n=n_backtest)
+    bt_winners, _ = rivals.decide(bt_rows)
+    bt_published = rivals.published(bt_forecasts)
+    bt_learning = rivals.learning_rates(bt_series)
+    assumed_learning_rate = _format_assumption_value(
+        register["causal"]["learning_rate"]
+    )
 
     predictions = scoring.read_csv(root / "forecasts/predictions.csv")
     resolutions = scoring.read_csv(root / "forecasts/resolutions.csv")
@@ -1996,9 +2153,19 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
       <p class="section-kicker">08 · Backtest</p>
       <h2>How accurate were past published forecasts?</h2>
       <p>Before trusting a complex model on 2030–2035, it must beat simpler baselines
-      on historical forecasts. Here the IFR’s 2022 industrial robot forecast is
-      checked against observed installations and a naive no-change rule.</p>
-      {_backtest_block(backtest)}
+      on historical data. Below is the IFR’s 2022 industrial robot vintage, followed
+      by a seven-domain historical backtest suite and rival model tournament covering
+      industrial robots, solar PV, Li-ion batteries, commercial drones, DNA
+      sequencing, fuel-cell cars, and solar thermal power.</p>
+      {
+        _backtest_block(
+            backtest,
+            bt_winners,
+            bt_published,
+            bt_learning,
+            assumed_learning_rate,
+        )
+    }
     </section>
 
     <section id="inputs">
@@ -2092,11 +2259,17 @@ def build(
     *,
     causal_samples: int | None = None,
     compare_samples: int | None = None,
+    backtest_draws: int | None = None,
 ) -> Path:
     target = Path(out) / "index.html"
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(
-        render(root, causal_samples=causal_samples, compare_samples=compare_samples),
+        render(
+            root,
+            causal_samples=causal_samples,
+            compare_samples=compare_samples,
+            backtest_draws=backtest_draws,
+        ),
         encoding="utf-8",
     )
     for name, content in _browser_files(Path(root)).items():
