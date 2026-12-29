@@ -322,9 +322,12 @@ def propose(args: argparse.Namespace) -> None:
         print(f"{r['id']:<6}{r['model']:<10}{r['share']:>11.1%}{logged:>8.0%}  {note}")
 
 
-def check_log(folder: Path | str, base: str | None, since: str | None) -> None:
+def check_log(
+    folder: Path | str, base: str | None, since: str | None, audit: bool = False
+) -> None:
     try:
         found = forecast_log.history_errors(folder, base, since) if base else []
+        found += forecast_log.audit(folder) if audit else []
         found += forecast_log.errors(forecast_log.load(folder))
     except (OSError, ValueError) as error:
         found = [str(error)]
@@ -668,6 +671,9 @@ def main(argv: list[str] | None = None) -> None:
     log_parser.add_argument(
         "--since", help="Commit whose date is the earliest allowed for new rows"
     )
+    log_parser.add_argument(
+        "--audit", action="store_true", help="Also compare with every earlier version"
+    )
 
     due_parser = subparsers.add_parser(
         "due", help="List questions to resolve, and forecasts to reconsider"
@@ -773,7 +779,7 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "check-log":
         if args.since and not args.base:
             log_parser.error("--since needs --base")
-        check_log(args.forecasts, args.base, args.since)
+        check_log(args.forecasts, args.base, args.since, args.audit)
     elif args.command == "due":
         due(args)
     elif args.command == "build-site":

@@ -108,6 +108,10 @@ def test_full_report(log):
     log["resolutions.csv"] = [
         result(k, "1" if i % 3 else "0") for i, k in enumerate(ids)
     ]
+    # F09 is due before the date the other results share.
+    next(r for r in log["resolutions.csv"] if r["id"] == "F09")["known_on"] = (
+        "2027-03-31"
+    )
     log["benchmarks.csv"].append(
         {
             **log["benchmarks.csv"][0],
