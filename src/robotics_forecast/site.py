@@ -1044,9 +1044,9 @@ def _parity_block(result: causal.Result) -> str:
         'aria-label="Task economic parity table">'
         "<table><caption>Task parity: share of runs reaching 24-month payback</caption>"
         f"<thead><tr>{head}</tr></thead><tbody>{''.join(rendered_rows)}</tbody></table></div>"
-        "<figcaption>The model uses an average production wage for China and the same "
-        "integration cost in every region, so parity in coastal Chinese factories may "
-        "arrive sooner than shown here.</figcaption></div>"
+        "<figcaption>The model uses an average production wage for China, so "
+        "parity in coastal Chinese factories may arrive sooner than shown here. Its "
+        "regional integration costs are guesses.</figcaption></div>"
     )
 
 
@@ -2324,9 +2324,9 @@ def render(
         yet explain early pilot orders.</li>
         <li>Reliability (<code>MTBI</code>) has no audited published time series, yet
         it drives both capability and supervision cost.</li>
-        <li>China uses an average production-staff wage and the same integration cost
-        as the US and Europe, likely understating early viability in coastal
-        factories.</li>
+        <li>China uses an average production-staff wage, likely understating early
+        viability in coastal factories. Integration there is assumed to cost about a
+        third of the US figure, which is a guess.</li>
         <li>Japan and South Korea are not modelled as separate robot-making regions;
         task-level splits remain guesses.</li>
       </ul>

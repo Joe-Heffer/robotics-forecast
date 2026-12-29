@@ -64,7 +64,7 @@ The rule was written into the code before the first fit. It replaces the current
 
 ### What a higher range would do
 
-If the wide-prior result (6.6 to 56 hours) replaced the current range, median paid hours would rise from 126 to 308 million in 2030 and from 1,353 to 2,202 million in 2035. Median shipments in 2035 would rise from 957,000 to 1,038,000. This is a what-if and not a forecast.
+If the wide-prior result (6.6 to 56 hours) replaced the current range, median paid hours would rise from 129 to 320 million in 2030 and from 1,466 to 2,393 million in 2035. Median shipments in 2035 would rise from 970,000 to 1,054,000. This is a what-if and not a forecast.
 
 ## What would settle it
 

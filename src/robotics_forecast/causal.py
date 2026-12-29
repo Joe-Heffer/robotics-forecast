@@ -329,7 +329,9 @@ def simulate(
         fixed = np.broadcast_to(_wide(fixed), (n, 1, 1, 1))
         return np.concatenate([mobile, mobile, fixed], axis=2)
 
-    integration = by_type(p["integration_cost"], p["fixed_arm_integration"])
+    integration = by_type(p["integration_cost"], p["fixed_arm_integration"]) * _axis(
+        p, "integration_cost_factor", REGIONS, 1
+    )
     life = by_type(p["service_life"], p["fixed_arm_life"])
     raw_mtbi_2026 = (
         _wide(p["mtbi_2026"])
@@ -484,7 +486,7 @@ def simulate(
 
         # Cost per useful hour and payback
         wage = wage_2026 * (1 + wage_growth) ** y
-        yr_avail = p["availability"]
+        yr_avail = _wide(p["availability"])
         if hardware_boost is not None and hardware_boost.availability_mult is not None:
             # The cap must not pull down an input that already exceeds it.
             yr_avail = np.minimum(
@@ -508,7 +510,7 @@ def simulate(
             response=p["response_minutes"],
             half_mtbi=_wide(p["monitoring_half_mtbi"]),
             speed=speed,
-            good=p["good_output_share"],
+            good=_wide(p["good_output_share"]),
             life=yr_life,
             rate=p["discount_rate"],
             maintenance=p["maintenance_share"],

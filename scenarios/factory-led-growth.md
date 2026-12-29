@@ -3,7 +3,7 @@
 
 [All scenarios](README.md)
 
-**Probability:** 16% of runs at the start, 16% now. This holds only if the causal model is right.
+**Probability:** 15% of runs at the start, 15% now. This holds only if the causal model is right.
 
 **Rule:** None of the scenarios above. Paid work passes the threshold and demand, not supply, sets output.
 
@@ -15,21 +15,21 @@ Median, with the 10% to 90% range across runs in this scenario. Reliability, sup
 
 | Measure | 2027 | 2030 | 2035 |
 | --- | --- | --- | --- |
-| Humanoid shipments, all uses | 81,100 (59,700 to 104,000) | 196,000 (108,000 to 348,000) | 668,000 (297,000 to 1,680,000) |
-| Paid autonomous hours, millions | 28.1 (15.0 to 51.0) | 224 (118 to 637) | 2,660 (1,040 to 7,230) |
-| `MTBI`, hours | 5.27 (1.80 to 17.6) | 35.6 (11.6 to 149) | 203 (34.9 to 1,460) |
-| `H95`, hours | 0.27 (0.09 to 0.90) | 1.83 (0.60 to 7.62) | 10.4 (1.79 to 75.0) |
-| Supervision, minutes per operating hour | 12.2 (2.97 to 33.3) | 2.08 (0.38 to 7.95) | 0.37 (0.04 to 2.75) |
-| US cost per useful hour, US$ | 46.0 (24.1 to 88.6) | 16.3 (10.1 to 26.9) | 9.84 (6.24 to 16.0) |
-| Humanoid production cost, US$ | 34,400 (22,500 to 53,100) | 26,900 (16,900 to 42,500) | 21,500 (13,000 to 35,500) |
+| Humanoid shipments, all uses | 81,300 (59,700 to 104,000) | 197,000 (108,000 to 351,000) | 689,000 (305,000 to 1,700,000) |
+| Paid autonomous hours, millions | 27.7 (14.9 to 50.1) | 226 (118 to 644) | 2,830 (1,110 to 7,460) |
+| `MTBI`, hours | 5.26 (1.79 to 17.6) | 35.6 (11.6 to 148) | 204 (35.1 to 1,460) |
+| `H95`, hours | 0.27 (0.09 to 0.90) | 1.82 (0.59 to 7.59) | 10.5 (1.80 to 75.0) |
+| Supervision, minutes per operating hour | 12.3 (2.99 to 33.1) | 2.11 (0.38 to 7.84) | 0.37 (0.04 to 2.71) |
+| US cost per useful hour, US$ | 48.1 (25.5 to 90.8) | 17.6 (11.0 to 28.3) | 10.9 (6.87 to 17.5) |
+| Humanoid production cost, US$ | 34,700 (22,800 to 53,300) | 27,100 (17,200 to 42,800) | 21,600 (13,100 to 35,800) |
 
 For comparison, across all runs:
 
 | Measure | 2027 | 2030 | 2035 |
 | --- | --- | --- | --- |
-| Humanoid shipments, all uses | 87,400 (63,100 to 111,000) | 243,000 (125,000 to 413,000) | 951,000 (342,000 to 2,740,000) |
-| Paid autonomous hours, millions | 21.8 (8.06 to 48.0) | 127 (30.1 to 677) | 1,350 (134 to 6,990) |
-| `MTBI`, hours | 3.30 (0.80 to 13.3) | 19.5 (3.21 to 109) | 106 (9.24 to 1,030) |
+| Humanoid shipments, all uses | 87,400 (63,100 to 111,000) | 243,000 (125,000 to 413,000) | 962,000 (348,000 to 2,760,000) |
+| Paid autonomous hours, millions | 21.5 (7.93 to 47.7) | 129 (29.7 to 693) | 1,470 (143 to 7,330) |
+| `MTBI`, hours | 3.30 (0.80 to 13.3) | 19.5 (3.21 to 109) | 107 (9.25 to 1,040) |
 
 ## What limits humanoid output
 
@@ -37,9 +37,9 @@ Share of runs in this scenario, worldwide.
 
 | Limit | 2027 | 2030 | 2035 |
 | --- | --- | --- | --- |
-| Demand | 91% | 100% | 71% |
+| Demand | 92% | 100% | 70% |
 | Assembly | 8% | 0% | 6% |
-| Reducers | 0% | 0% | 6% |
+| Reducers | 0% | 0% | 7% |
 | Roller screws | 0% | 0% | 7% |
 | Hands | 1% | 0% | 10% |
 | Export controls | 0% | 0% | 0% |
@@ -50,9 +50,9 @@ Mobile robots delivered to factories and warehouses from 2026 to 2035.
 
 | Region | Median robots | Against all runs | Share of the three regions | Pays back by 2030 |
 | --- | --- | --- | --- | --- |
-| China | 519,000 | 1.8× | 51% | 4% |
-| US | 207,000 | 1.8× | 18% | 95% |
-| Europe | 364,000 | 1.9× | 31% | 96% |
+| China | 609,000 | 1.7× | 55% | 11% |
+| US | 209,000 | 1.8× | 17% | 94% |
+| Europe | 358,000 | 1.8× | 28% | 96% |
 
 The last column is the share of runs in which a humanoid handling totes has paid back within 24 months by 2030.
 
@@ -62,9 +62,9 @@ The three answers that would raise this scenario’s probability most.
 
 | Signpost | Answer | Probability |
 | --- | --- | --- |
-| S07 Share of factory and warehouse use | Happens | 16% to 26% |
-| S02 Verified reliability | Happens | 16% to 24% |
-| S03 Paid work | Happens | 16% to 23% |
+| S07 Share of factory and warehouse use | Happens | 15% to 24% |
+| S02 Verified reliability | Happens | 15% to 23% |
+| S03 Paid work | Happens | 15% to 22% |
 
 ## What it means
 

@@ -153,7 +153,7 @@ The result is the cost of matching the good output of one paid hour of human wor
 * **Hours:** the formula uses scheduled hours. If a source reports operating hours, leave out uptime, because it has already been applied. Multiplying operating hours by uptime counts downtime twice.
 * **Weekly robot cost:** purchase price and financing spread over service life, plus maintenance and energy, or the rental fee.
 * **Supervision:** supervision ratio / 60 × operating hours × the supervisor’s loaded hourly wage. The wait for help is in uptime. The helper’s time is here. These are two separate losses.
-* **Integration:** one-off set-up cost spread over service life.
+* **Integration:** one-off set-up cost spread over service life. The model takes a US figure and scales it by region (`integration_cost_factor`).
 * **Failed tasks:** the lost output is in the good-output share. Scrap and the labour to put failures right are in rework. Time already counted as supervision must not be repeated in rework.
 
 ### Proxies for unpublished variables

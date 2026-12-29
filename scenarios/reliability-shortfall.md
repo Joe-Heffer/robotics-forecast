@@ -15,21 +15,21 @@ Median, with the 10% to 90% range across runs in this scenario. Reliability, sup
 
 | Measure | 2027 | 2030 | 2035 |
 | --- | --- | --- | --- |
-| Humanoid shipments, all uses | 87,300 (62,700 to 111,000) | 235,000 (114,000 to 408,000) | 850,000 (269,000 to 2,560,000) |
-| Paid autonomous hours, millions | 13.2 (3.52 to 29.7) | 46.4 (15.9 to 191) | 450 (37.1 to 3,330) |
-| `MTBI`, hours | 1.09 (0.39 to 2.85) | 4.02 (1.23 to 7.13) | 14.4 (2.29 to 71.4) |
-| `H95`, hours | 0.06 (0.02 to 0.15) | 0.21 (0.06 to 0.37) | 0.74 (0.12 to 3.66) |
-| Supervision, minutes per operating hour | 41.6 (15.3 to 60.0) | 19.0 (5.89 to 46.8) | 5.78 (0.82 to 33.3) |
-| US cost per useful hour, US$ | 105 (51.3 to 164) | 41.3 (20.2 to 83.9) | 17.7 (8.58 to 51.8) |
+| Humanoid shipments, all uses | 87,300 (62,700 to 111,000) | 236,000 (114,000 to 408,000) | 854,000 (272,000 to 2,560,000) |
+| Paid autonomous hours, millions | 13.1 (3.48 to 29.2) | 45.9 (15.6 to 191) | 471 (36.4 to 3,430) |
+| `MTBI`, hours | 1.09 (0.39 to 2.84) | 4.01 (1.23 to 7.13) | 14.5 (2.29 to 71.5) |
+| `H95`, hours | 0.06 (0.02 to 0.15) | 0.21 (0.06 to 0.37) | 0.74 (0.12 to 3.67) |
+| Supervision, minutes per operating hour | 41.7 (15.3 to 60.0) | 19.0 (5.89 to 46.8) | 5.78 (0.82 to 33.3) |
+| US cost per useful hour, US$ | 108 (52.9 to 168) | 42.7 (21.3 to 86.1) | 18.9 (9.37 to 53.6) |
 | Humanoid production cost, US$ | 33,800 (21,600 to 52,700) | 25,800 (16,100 to 41,400) | 20,400 (12,100 to 34,100) |
 
 For comparison, across all runs:
 
 | Measure | 2027 | 2030 | 2035 |
 | --- | --- | --- | --- |
-| Humanoid shipments, all uses | 87,400 (63,100 to 111,000) | 243,000 (125,000 to 413,000) | 951,000 (342,000 to 2,740,000) |
-| Paid autonomous hours, millions | 21.8 (8.06 to 48.0) | 127 (30.1 to 677) | 1,350 (134 to 6,990) |
-| `MTBI`, hours | 3.30 (0.80 to 13.3) | 19.5 (3.21 to 109) | 106 (9.24 to 1,030) |
+| Humanoid shipments, all uses | 87,400 (63,100 to 111,000) | 243,000 (125,000 to 413,000) | 962,000 (348,000 to 2,760,000) |
+| Paid autonomous hours, millions | 21.5 (7.93 to 47.7) | 129 (29.7 to 693) | 1,470 (143 to 7,330) |
+| `MTBI`, hours | 3.30 (0.80 to 13.3) | 19.5 (3.21 to 109) | 107 (9.25 to 1,040) |
 
 ## What limits humanoid output
 
@@ -37,7 +37,7 @@ Share of runs in this scenario, worldwide.
 
 | Limit | 2027 | 2030 | 2035 |
 | --- | --- | --- | --- |
-| Demand | 79% | 42% | 46% |
+| Demand | 79% | 42% | 45% |
 | Assembly | 17% | 26% | 17% |
 | Reducers | 0% | 9% | 11% |
 | Roller screws | 0% | 3% | 7% |
@@ -50,9 +50,9 @@ Mobile robots delivered to factories and warehouses from 2026 to 2035.
 
 | Region | Median robots | Against all runs | Share of the three regions | Pays back by 2030 |
 | --- | --- | --- | --- | --- |
-| China | 140,000 | 0.5× | 64% | 1% |
-| US | 45,500 | 0.4× | 15% | 38% |
-| Europe | 63,300 | 0.3× | 21% | 40% |
+| China | 154,000 | 0.4× | 65% | 2% |
+| US | 46,100 | 0.4× | 15% | 35% |
+| Europe | 63,800 | 0.3× | 20% | 39% |
 
 The last column is the share of runs in which a humanoid handling totes has paid back within 24 months by 2030.
 
@@ -63,7 +63,7 @@ The three answers that would raise this scenario’s probability most.
 | Signpost | Answer | Probability |
 | --- | --- | --- |
 | S04 Supervision | Does not happen | 26% to 39% |
-| S03 Paid work | Does not happen | 26% to 34% |
+| S03 Paid work | Does not happen | 26% to 33% |
 | S02 Verified reliability | Does not happen | 26% to 33% |
 
 ## What it means

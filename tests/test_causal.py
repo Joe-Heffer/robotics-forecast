@@ -301,6 +301,34 @@ def test_named_distributions_drive_the_causal_model(register):
     assert (drawn["shipments_2026"] == 55).all()
 
 
+def test_regional_integration_cost_factor_lowers_china_cost_and_payback(register):
+    china = causal.REGIONS.index("china")
+    fixed = causal.TYPES.index("fixed_arm")
+    uniform = simulate(
+        register,
+        n=200,
+        overrides={"integration_cost_factor": {"china": 1.0, "us": 1.0, "europe": 1.0}},
+    )
+    regional = simulate(register, n=200)
+    assert (regional.cost[:, :, china] < uniform.cost[:, :, china]).all()
+    # The US is the baseline, so its costs can change only through later feedback.
+    us = causal.REGIONS.index("us")
+    np.testing.assert_array_equal(regional.cost[:, 0, us], uniform.cost[:, 0, us])
+    # Exact dominance before endogenous feedback (2026) and for fixed arms in all years.
+    for sel in (
+        (slice(None), 0, china),
+        (slice(None), slice(None), china, fixed),
+    ):
+        finite = np.isfinite(uniform.payback[sel])
+        assert finite.any()
+        assert (regional.payback[sel][finite] < uniform.payback[sel][finite]).all()
+        assert (regional.payback[sel] <= uniform.payback[sel]).all()
+    # Across all years/types/tasks, finite payback improves in the median.
+    finite = np.isfinite(uniform.payback[:, :, china])
+    diff = regional.payback[:, :, china][finite] - uniform.payback[:, :, china][finite]
+    assert np.median(diff) < 0
+
+
 def test_time_trend_is_off_by_default():
     assert not Loops().time_trend and not causal.SUPPLY_ONLY.time_trend
 

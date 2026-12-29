@@ -42,7 +42,7 @@ Key derived parameters in `assumptions.yaml`:
 - `wage`: China `$6.4/hr`, US `$41.5/hr`, Europe `$35.0/hr` (the US figure was `$48.0`, an average for all workers. It now covers production and material moving, plus turnover overhead). Europe is €33.9 (EU industry, 2024) × 1.041 × 1.13 $/€, less a guessed 12%.
 - `supervisor_wage_factor`: `1.35` (BLS ECEC manufacturing IMR technician `$52.33/hr` ÷ production/material moving `$38.66/hr`).
 - `scheduled_hours`: `{low: 40, mode: 80, high: 140}` hrs/week (1-, 2-, 3-shift utilisation), a `guess`.
-- `integration_cost`: `{p10: $10k, p90: $60k}` per mobile robot (vs. `$110k` fixed-arm cell), a `guess`. The source gives 50–100% of hardware cost and no figure per robot.
+- `integration_cost`: `{p10: $10k, p90: $60k}` per mobile robot (vs. `$110k` fixed-arm cell), a `guess`. The source gives 50–100% of hardware cost and no figure per robot. Both are US figures, multiplied by `integration_cost_factor` (China 0.35, US 1, Europe 0.85), also a `guess` with no source.
 - `payback_limit`: `{low: 15, mode: 24, high: 36}` months (commercial AMR benchmark 18–36 mo; fixed automation 24–60 mo).
 
 ## Component BOM, supply ceilings, and substitution (`data/component_bom.csv`, `data/supply_chain_capacity.csv`)

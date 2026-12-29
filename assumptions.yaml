@@ -181,9 +181,9 @@ causal:
     status: guess
     rationale: Fixed cells usually run faster than a worker on the same narrow task.
   good_output_share:
-    value: 0.97
+    value: {low: 0.90, mode: 0.97, high: 0.995}
     status: guess
-    rationale: Right-first-time rate relative to a worker.
+    rationale: Right-first-time rate relative to a worker. No source found, so the range is judgement.
 
   # Use and supervision
   scheduled_hours:
@@ -193,9 +193,9 @@ causal:
     source: https://reemanbot.com/posts/warehouse-automation-roi-calculator-formulas-and-industry-benchmarks
     rationale: Hours a week, spanning 1-shift (40h), 2-shift mode (80h), and 3-shift/nearly continuous (120-144h). See data/labor_market.csv. The source describes shift patterns. The weights are judgement.
   availability:
-    value: 0.88
+    value: {low: 0.78, mode: 0.88, high: 0.95}
     status: guess
-    rationale: Share of scheduled hours left after charging and planned maintenance, before stops for help.
+    rationale: Share of scheduled hours left after charging and planned maintenance, before stops for help. The top matches the best shift utilisation claimed for warehouse robot fleets (85-95%, data/labor_market.csv). The bottom is judgement, for robots that charge more often.
   intervention_minutes:
     value: {p10: 3, p90: 20}
     status: guess
@@ -281,11 +281,15 @@ causal:
     status: guess
     last_verified: 2026-12-29
     source: https://www.roboticscenter.ai/blog/warehouse-robot-roi
-    rationale: One-off site cost per mobile robot (site mapping, WMS/MES integration, safety sign-off, 3-6 month ramp). See data/labor_market.csv. The source puts integration at 50-100% of hardware cost for a first site and gives no figure per robot, so the range is judgement.
+    rationale: US-baseline one-off site cost per mobile robot (site mapping, WMS/MES integration, safety sign-off, 3-6 month ramp), scaled by integration_cost_factor for other regions. See data/labor_market.csv. The source puts integration at 50-100% of hardware cost for a first site and gives no figure per robot, so the range is judgement.
   fixed_arm_integration:
     value: 110000
     status: guess
-    rationale: Cells, guarding and tooling usually cost several times the arm.
+    rationale: US-baseline cell, guarding and tooling cost (typically several times the arm), scaled by integration_cost_factor for other regions.
+  integration_cost_factor:
+    value: {china: 0.35, us: 1.0, europe: 0.85}
+    status: guess
+    rationale: Integration cost relative to the US, for mobile robots and fixed arms alike. Engineering labour and tooling cost less in China, and integrators' rates are slightly lower in Europe. No source gives a figure by region.
   service_life:
     value: {low: 2.5, mode: 5, high: 8}
     status: guess

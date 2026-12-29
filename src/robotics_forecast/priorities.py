@@ -32,6 +32,12 @@ LEADS = {
     "relative_speed_2026": Lead(_RELIABILITY, "high", "Timed cycles in site videos"),
     "relative_speed_limit": Lead(_RELIABILITY, "low", "Speed limits near people"),
     "speed_catch_up": Lead(_RELIABILITY, "medium", "Cycle times in later years"),
+    "good_output_share": Lead(
+        _RELIABILITY, "medium", "Scrap and rework rates at customer sites"
+    ),
+    "availability": Lead(
+        _DATA, "medium", "Charging and maintenance logs from active fleets"
+    ),
     "scheduled_hours": Lead(_DATA, "medium", "Shift patterns at customer sites"),
     "intervention_minutes": Lead(_RELIABILITY, "medium", "Time to clear a fault"),
     "monitoring_half_mtbi": Lead(_RELIABILITY, "medium", "Robots per supervisor"),

@@ -53,13 +53,13 @@ To go back to the trend line, change `DEFAULT` in `decision.py`, this table and 
 
 | Target | Observed | Model before (10%, 50%, 90%) | Model after | Effective runs, alone |
 |---|---|---|---|---|
-| Growth in humanoid shipments, 2025 to 2026 | 3.5× | 1.5, 2.0, 2.8 | 1.8, 2.3, 3.1 | 79% |
+| Growth in humanoid shipments, 2025 to 2026 | 3.5× | 1.5, 2.0, 2.8 | 1.8, 2.3, 3.1 | 78% |
 | Humanoids that would pay back, 2026 (thousands) | at most 3.0 | 0, 0, 0.1 | 0, 0, 0.1 | 100% |
-| Fixed arms for V1 tasks, China (thousands) | at most 354 | 0.2, 1.5, 8.5 | 0.2, 1.4, 7.6 | 100% |
-| Fixed arms for V1 tasks, US (thousands) | at most 38 | 1.1, 4.6, 19 | 1.1, 4.4, 17 | 99% |
-| Fixed arms for V1 tasks, Europe (thousands) | at most 73 | 2.1, 8.6, 35 | 2.1, 8.3, 32 | 99% |
+| Fixed arms for V1 tasks, China (thousands) | at most 354 | 1.8, 9.9, 48 | 1.8, 9.6, 43 | 100% |
+| Fixed arms for V1 tasks, US (thousands) | at most 38 | 1.1, 4.7, 19 | 1.1, 4.5, 17 | 98% |
+| Fixed arms for V1 tasks, Europe (thousands) | at most 73 | 2.2, 9.0, 37 | 2.2, 8.7, 33 | 98% |
 
-Together they leave 38,274 effective runs of 50,000.
+Together they leave 38,177 effective runs of 50,000.
 
 **The model struggles to explain 2026.** Extended back one year, only 3% of runs grow as fast as shipments did. Either growth has already begun to slow sharply, as the model assumes, or `other_use_growth` is too low.
 
@@ -68,16 +68,16 @@ Together they leave 38,274 effective runs of 50,000.
 | Result (10%, 50%, 90%) | Before | After |
 |---|---|---|
 | Humanoid shipments, 2027 (thousands) | 63, 87, 111 | 68, 94, 114 |
-| Humanoid shipments, 2030 | 126, 243, 413 | 157, 279, 449 |
-| Humanoid shipments, 2035 | 345, 955, 2,712 | 471, 1,217, 3,369 |
-| Paid hours, 2035 (millions) | 138, 1,373, 7,000 | 107, 1,099, 5,987 |
-| US cost per useful hour, 2035 (US$) | 6.4, 11, 26 | 6.2, 11, 26 |
-| `MTBI`, 2035 (hours) | 9, 106, 1,033 | 9, 104, 982 |
+| Humanoid shipments, 2030 | 125, 243, 413 | 156, 278, 447 |
+| Humanoid shipments, 2035 | 348, 962, 2,765 | 469, 1,209, 3,395 |
+| Paid hours, 2035 (millions) | 143, 1,472, 7,334 | 111, 1,199, 6,376 |
+| US cost per useful hour, 2035 (US$) | 7.0, 12, 28 | 6.9, 12, 27 |
+| `MTBI`, 2035 (hours) | 9, 107, 1,037 | 9, 104, 988 |
 
 ### The fitted runs are not the default
 
 * **One figure does nearly all the work.** The 2025 total is an estimate from a secondary source, and the 2026 total comes from a different tracker.
-* **The size of the shift is set by a guess.** With the assumed errors halved, the 2035 median is 1,652,000. With them doubled, it is 1,022,000.
+* **The size of the shift is set by a guess.** With the assumed errors halved, the 2035 median is 1,604,000. With them doubled, it is 1,027,000.
 * **The fitted version has no backtest either.**
 
 Use `simulate --model causal --fit` as a sensitivity test. Matching would raise the published cost and supply forecast too, from 251,000 to 293,000 in 2030.
@@ -89,7 +89,7 @@ Use `simulate --model causal --fit` as a sensitivity test. Matching would raise 
 | `other_use_growth` | 0.23, 0.45, 0.67 | 0.31, 0.52, 0.71 | 92% |
 | `other_use_price_elasticity` | 0.30, 0.67, 1.51 | 0.34, 0.79, 1.76 | 117% |
 
-These two move by a distance of 0.1 or more. Both shift upwards, and neither is narrowed much. **The other 34 uncertain inputs are left as judgement,** including everything on reliability, cost of use, adoption and supply. `robotics-forecast fit` lists them all.
+These two move by a distance of 0.1 or more. Both shift upwards, and neither is narrowed much. **The other 37 uncertain inputs are left as judgement,** including everything on reliability, cost of use, adoption and supply. `robotics-forecast fit` lists them all.
 
 ### Evidence left out
 
@@ -97,7 +97,7 @@ These two move by a distance of 0.1 or more. Both shift upwards, and neither is 
 * **Long runs reported by vendors,** such as 20 hours at BMW. They are the best of many, and the reports do not say whether anyone stepped in.
 * **Prices.** No series exists for one robot. The two parts-cost estimates cover different robots, and they already set the range for `humanoid_cost_2026`.
 * **Industrial installations as a series.** The model copies them from the trend line.
-* **Vendor operating hours.** The 65,000 hours claimed for Digit are a floor far below the 8 million paid hours in the median run for 2026.
+* **Vendor operating hours.** The 65,000 hours claimed for Digit are a floor far below the 11 million paid hours in the median run for 2026.
 
 ## Who uses this
 
