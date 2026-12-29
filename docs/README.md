@@ -80,4 +80,4 @@ Autonomous science is a high-leverage domain for robotics forecasting because it
 ### Planned integration
 
 * **Version 1 (current):** Factories and warehouses (humanoids and mobile manipulators) to 2035, in China, the US and Europe. Europe includes the UK. See the [scope rules](causal-model.md#scope-of-v1).
-* **Version 2 (autonomous science track):** Extend `docs/causal-model.md`, `data/observations.csv` and `forecasts/predictions.csv` to track the SDL North Star KPIs above alongside commercial R&D adoption.
+* **Version 2 (autonomous science track):** Extend `docs/causal-model.md`, `data/observations.csv` and `forecasts/predictions.csv` to track the SDL North Star KPIs above alongside commercial R&D adoption. See the [proposed plan](self-driving-labs.md).
