@@ -76,6 +76,8 @@ jobs:
           run_bg "fit" uv run --no-sync robotics-forecast fit
           run_bg "tournament" uv run --no-sync robotics-forecast tournament --format markdown
           run_bg "backtest" uv run --no-sync robotics-forecast backtest --format markdown
+          run_bg "publish --check" uv run --no-sync robotics-forecast publish --check
+          run_bg "scenarios" uv run --no-sync robotics-forecast scenarios --format markdown
           run_bg "sensitivity --fixed" uv run --no-sync robotics-forecast sensitivity --fixed --format markdown
 
           failed=0
@@ -91,7 +93,7 @@ jobs:
           if [ "$failed" -eq 0 ]; then
             for i in "${!names[@]}"; do
               case "${names[$i]}" in
-                tournament|backtest|"sensitivity --fixed")
+                tournament|backtest|scenarios|"sensitivity --fixed")
                   cat "${logs[$i]}" >> "$GITHUB_STEP_SUMMARY"
                   echo >> "$GITHUB_STEP_SUMMARY"
                   ;;

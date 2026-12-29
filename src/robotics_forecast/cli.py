@@ -16,7 +16,9 @@ from . import (
     causal,
     diff,
     history,
+    publish,
     reports,
+    scenarios,
     scoring,
     site,
 )
@@ -44,6 +46,7 @@ def validate(
         folder = Path(assumptions_path).parent / "backtests"
         if (folder / history.HISTORY).exists():
             history.load_forecasts(history.load(folder), folder)
+        scenarios.load_records(Path(assumptions_path).parent)
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
@@ -227,6 +230,29 @@ def fit(path: Path | str, samples: int | None) -> None:
     print(f"\n{left} of {len(after.narrowed)} uncertain inputs are left as judgement.")
 
 
+def show_scenarios(path: Path | str, samples: int | None, fmt: str) -> None:
+    register = assumptions.load(path)
+    records = scenarios.load_records(Path(path).parent)
+    summary = scenarios.summarise(causal.simulate(register, n=samples), records)
+    print(reports.scenarios(summary, fmt))
+
+
+def run_publish(check: bool) -> None:
+    if not check:
+        print("Wrote " + ", ".join(publish.write()))
+        return
+    stale = publish.outdated()
+    if stale:
+        print(
+            "ERROR: out of date: "
+            + ", ".join(stale)
+            + ". Run `uv run robotics-forecast publish` and commit the result.",
+            file=sys.stderr,
+        )
+        raise SystemExit(1)
+    print("Generated pages are up to date.")
+
+
 def backtest(path: Path | str) -> None:
     """Errors in one published forecast."""
     rows = scoring.read_csv(path)
@@ -393,6 +419,20 @@ def main(argv: list[str] | None = None) -> None:
                 "--samples", type=_positive, default=10_000, help="Forward runs"
             )
 
+    scenario_parser = subparsers.add_parser(
+        "scenarios", help="Show scenario probabilities and what would move them"
+    )
+    scenario_parser.add_argument("--assumptions", default="assumptions.yaml")
+    scenario_parser.add_argument("--samples", type=_positive)
+    scenario_parser.add_argument("--format", choices=reports.FORMATS, default="text")
+
+    publish_parser = subparsers.add_parser(
+        "publish", help="Regenerate scenarios/ and the list of open unknowns"
+    )
+    publish_parser.add_argument(
+        "--check", action="store_true", help="Fail if a page is out of date"
+    )
+
     score_parser = subparsers.add_parser(
         "score", help="Compute Brier scores for resolved predictions"
     )
@@ -454,6 +494,13 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "tournament":
         register = assumptions.load(args.assumptions)
         print(reports.tournament(register, args.data, args.samples, args.format))
+    elif args.command == "scenarios":
+        try:
+            show_scenarios(args.assumptions, args.samples, args.format)
+        except ValueError as error:
+            parser.error(str(error))
+    elif args.command == "publish":
+        run_publish(args.check)
     elif args.command == "build-site":
         print(f"Wrote {site.build('.', args.out, causal_samples=args.samples)}")
     else:

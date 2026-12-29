@@ -232,4 +232,4 @@ All are compared on the two [required outputs](#required-outputs). If the causal
 2. Source the dataset, including component supply, regional figures and wages. A first empirical foundation is in [`data/`](../data/README.md) ([empirical-data.md](empirical-data.md), [capability-benchmarks.md](capability-benchmarks.md)).
 3. Implement unit economics, then supply, demand and capability. A first version is done.
 4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis. A first version is [done](backtest-results.md).
-5. Write scenarios and ask for outside criticism.
+5. Write [scenarios](../scenarios/README.md) and ask for [outside criticism](../CONTRIBUTING.md). A first version is done.
