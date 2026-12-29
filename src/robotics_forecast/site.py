@@ -133,14 +133,14 @@ def _predictions(predictions, resolutions):
     latest = {}
     for row in sorted(predictions, key=lambda r: r["date"]):
         latest[row["id"]] = row
-    outcomes = {r["id"]: r for r in resolutions}
+    outcomes = scoring.latest_resolutions(resolutions)
     rows = []
     for key, row in sorted(latest.items()):
         percent = f"{float(row['probability']):.0%}"
         status = "Open"
         if key in outcomes:
             done = outcomes[key]
-            word = "Yes" if done["outcome"] == "1" else "No"
+            word = {"1": "Yes", "0": "No", "void": "Void"}[done["outcome"]]
             status = f'<a href="{escape(done["evidence"])}">{word}</a>'
         meter = (
             f'<span class="meter" aria-hidden="true"><span style="width:{percent}">'
@@ -312,7 +312,7 @@ the figures as findings.</aside>
 {card("Humanoids shipped in 2030", humanoid[2030])}
 {card("Industrial robots installed in 2030", industrial[2030])}
 <li><span class="label">Dated predictions</span><strong>{questions}</strong>
-<span>{len(resolutions)} resolved</span></li>
+<span>{len(scores)} resolved</span></li>
 </ul>
 
 <section id="humanoids"><h2>Humanoid robot shipments</h2>

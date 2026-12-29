@@ -20,6 +20,8 @@ uv run robotics-forecast fit        # check the causal model against 2026
 uv run robotics-forecast diff old.yaml assumptions.yaml --model causal   # effect of changed inputs
 uv run robotics-forecast backtest   # errors in past published forecasts
 uv run robotics-forecast score      # Brier scores for resolved predictions
+uv run robotics-forecast check-log  # check the forecast log
+uv run robotics-forecast due        # questions to resolve or reconsider
 uv run pytest
 ```
 
@@ -31,13 +33,13 @@ uv run pytest
 | `data/` | Observed figures, each with a source |
 | `src/robotics_forecast/` | Model code |
 | `backtests/` | Past published forecasts and what happened |
-| `forecasts/` | Append-only prediction log and resolutions |
+| `forecasts/` | Append-only [prediction log](forecasts/README.md), question rules and resolutions |
 | `scenarios/` | Narratives drawn from simulation runs (empty for now) |
 | `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md) |
 
 ## Rules
 
-1. Never edit or delete a row in `forecasts/predictions.csv`. Add a new row with a later date. CI checks this on pull requests.
+1. Never edit or delete a row in any CSV file in `forecasts/`. Add a new row with a later date. CI checks this.
 2. Every assumption is labelled `measured`, `estimated` or `guess`.
 3. Change assumptions through a pull request that gives the reason and the effect on results.
 4. Do not commit copyrighted reports. Store individual figures with a citation.

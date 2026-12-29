@@ -1,0 +1,30 @@
+id,group,source,fallback,no_evidence,rules
+F01,humanoid-2026,Counterpoint global humanoid robot tracker,IDC humanoid shipment figures if Counterpoint stops publishing,void,Use the first full-year figure published. Later revisions do not change the answer.
+F02,humanoid-2026,Counterpoint global humanoid robot tracker,IDC humanoid shipment figures if Counterpoint stops publishing,void,Use the first full-year figure published. Later revisions do not change the answer.
+F03,industrial-2026,IFR World Robotics report,IFR press release or presentation giving the same figure,void,Use the first full-year figure published. Later revisions do not change the answer.
+F04,industrial-2026,IFR World Robotics report,IFR press release or presentation giving the same figure,void,Use the first full-year figure published. Later revisions do not change the answer.
+F05,1x-neo,A public statement by the customer,A report by Reuters or Bloomberg that names the customer,no,A statement by 1X alone is not enough. The customer must be named and must say that they paid.
+F06,us-robot-tariff,US Federal Register,White House or US Department of Commerce announcement,no,The tariff must be in force by the date. An announcement or a completed investigation is not enough.
+F07,tesla-optimus,"Tesla filings and releases, or a statement by the buyer",A report by Reuters or Bloomberg,no,"The buyer must be outside Tesla and companies controlled by Elon Musk, and must have paid."
+F08,tesla-optimus,"Tesla filings, releases and earnings calls",A report by Reuters or Bloomberg that quotes Tesla,no,Tesla must state a rate already reached. A target or planned capacity does not count.
+F09,waymo-rides,Waymo or Alphabet statements,"Regulator filings, then a report by Reuters or Bloomberg",no,"Paid rides in one week, or a stated weekly average, across all cities."
+F10,waymo-rides,Waymo or Alphabet statements,"Regulator filings, then a report by Reuters or Bloomberg",no,"Paid rides in one week, or a stated weekly average, across all cities."
+F11,humanoid-2027,Counterpoint global humanoid robot tracker,IDC humanoid shipment figures if Counterpoint stops publishing,void,Use the first full-year figure published. Later revisions do not change the answer.
+F12,humanoid-to-2030,Counterpoint global humanoid robot tracker,IDC humanoid shipment figures if Counterpoint stops publishing,void,"Compare calendar-year totals from one source, using the latest figures at the time of recording. The first year compared is 2027 against 2026."
+F13,humanoid-to-2030,Counterpoint global humanoid robot tracker,IDC humanoid shipment figures if Counterpoint stops publishing,void,Use the first full-year figure published. Later revisions do not change the answer.
+F14,humanoid-to-2030,Counterpoint global humanoid robot tracker,IDC humanoid shipment figures if Counterpoint stops publishing,void,Use the first full-year figure published. Later revisions do not change the answer.
+F15,humanoid-uses,Counterpoint global humanoid robot tracker,IDC humanoid shipment figures if Counterpoint stops publishing,void,Add the shares for manufacturing and for warehousing and logistics in a calendar year from 2026 to 2030. A half-year or quarterly share does not count.
+F16,paid-humanoid-fleet,A statement by the customer or an independent auditor,A report by Reuters or Bloomberg that quotes the customer or auditor,no,A statement by the maker alone is not enough. Use the V1 definitions of humanoid and paid.
+F17,unseen-tasks,A paper or report by the tester,None,no,"The tester must be outside the developer's group. The 95% is the average over the tasks, for one model."
+F18,unseen-tasks,A paper or report by the tester,None,no,"The tester must be outside the developer's group. The 95% is the average over the tasks, for one model."
+F19,industrial-2029,IFR World Robotics report,IFR press release or presentation giving the same figure,void,Use the first full-year figure published. Later revisions do not change the answer.
+F20,maker-failure,Court or company records,A report by Reuters or Bloomberg,no,The $500m is the total raised before the event. A sale counts if the stated price is below that total.
+F21,deepmind-lab,Google DeepMind,"A statement by another party to the event, then a report by Reuters, Bloomberg, Nature or Science",no,
+F22,ginkgo-sales,"Ginkgo filings and releases, or a statement by Novo","A statement by another party to the event, then a report by Reuters, Bloomberg, Nature or Science",no,
+F23,ginkgo-sales,Ginkgo filings and releases,"A statement by another party to the event, then a report by Reuters, Bloomberg, Nature or Science",no,
+F24,lab-company-capital,Lila Sciences,"A statement by another party to the event, then a report by Reuters, Bloomberg, Nature or Science",no,
+F25,unattended-lab-run,"The paper or preprint, which must state the run length and that there was no human touch",None,no,"If a qualifying paper is found, its own text settles the question. To settle it as no, search arXiv, ChemRxiv, bioRxiv, PubMed and OpenAlex for items first posted from 2027-01-01 to 2029-12-31. Search titles and abstracts for (self-driving laborator* OR self-driving lab OR autonomous laborator* OR autonomous experimentation OR closed-loop experiment*) AND (unattended OR uninterrupted OR continuous OR without human OR no human OR 168 hours OR days). Read the full text of every match that reports a run of 7 days or more. The person recording the result makes the search, and a second person repeats it. Save the search date, result counts and papers read in the GitHub issue linked as evidence."
+F26,lab-humanoid,The customer,"A statement by another party to the event, then a report by Reuters, Bloomberg, Nature or Science",no,
+F27,ginkgo-sales,PNNL,"A statement by another party to the event, then a report by Reuters, Bloomberg, Nature or Science",no,
+F28,lab-company-capital,Company or court records,"A statement by another party to the event, then a report by Reuters, Bloomberg, Nature or Science",no,
+F29,lab-product,The seller,"A statement by another party to the event, then a report by Reuters, Bloomberg, Nature or Science",no,
