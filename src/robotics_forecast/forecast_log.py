@@ -4,8 +4,9 @@ import csv
 import io
 import math
 import subprocess
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from .scoring import MODEL_SUFFIXES, OUTCOMES, latest_resolutions, read_csv, split_id
 
@@ -96,6 +97,20 @@ def _date(text: str) -> date | None:
     except (TypeError, ValueError):
         return None
     return day if day.isoformat() == text else None
+
+
+def _is_link(text: str) -> bool:
+    """Whether this is one https address with a full host name."""
+    try:
+        parts = urlsplit(text)
+        host = parts.hostname or ""
+    except ValueError:
+        return False
+    return (
+        parts.scheme == "https"
+        and "." in host.strip(".")
+        and not set(text) & {*" \t\r\n"}
+    )
 
 
 def _duplicates(rows: list[dict], *keys: str) -> set[tuple]:
@@ -206,7 +221,7 @@ def errors(log: Log) -> list[str]:
         name = f"resolutions.csv {row['id']} on {row['recorded_on']}"
         if row["outcome"] not in OUTCOMES:
             found.append(f"{name}: outcome must be 1, 0 or void")
-        if not row["evidence"].startswith("https://"):
+        if not _is_link(row["evidence"]):
             found.append(f"{name}: evidence must be an https link")
         if row["known_on"] > row["recorded_on"]:
             found.append(f"{name}: known_on cannot be after recorded_on")
@@ -217,6 +232,13 @@ def errors(log: Log) -> list[str]:
             found.append(f"{name}: no such question")
         elif row["outcome"] != "void" and first[row["id"]]["date"] >= row["known_on"]:
             found.append(f"{name}: known before the first forecast, so must be void")
+        if row["id"] in asked:
+            # By then `no_evidence` has settled any question left open.
+            limit = date.fromisoformat(first[row["id"]]["resolves_by"])
+            if date.fromisoformat(row["known_on"]) > limit + timedelta(days=1):
+                found.append(
+                    f"{name}: known_on cannot be later than the day after resolves_by"
+                )
 
     for row in log["topics.csv"]:
         if row["topic"] not in TOPICS:
@@ -226,7 +248,7 @@ def errors(log: Log) -> list[str]:
         name = f"benchmarks.csv {row['id']} by {row['forecaster']}"
         if row["id"] not in asked:
             found.append(f"{name}: no such question")
-        if not row["evidence"].startswith("https://"):
+        if not _is_link(row["evidence"]):
             found.append(f"{name}: evidence must be an https link")
         if row["published_on"] > row["recorded_on"]:
             found.append(f"{name}: published_on cannot be after recorded_on")
@@ -286,8 +308,7 @@ def history_errors(
         if not new.endswith(b"\n"):
             # Otherwise a later change could extend the last row unnoticed.
             found.append(f"{name}: must end with a new line")
-        # A file with only a header holds no record yet, so its columns can change.
-        if old.count(b"\n") > 1 and not new.startswith(old):
+        if not _extends(new, old):
             found.append(
                 f"{name}: is append-only. Add new rows at the end instead of "
                 "editing, deleting, reordering or inserting earlier rows"
@@ -303,6 +324,42 @@ def history_errors(
                     f"{name} {row.get('id')}: {WRITTEN[name]} of a new row must be "
                     f"from {start} to {end} (UTC)"
                 )
+    return found
+
+
+def _extends(new: bytes, old: bytes) -> bool:
+    """Whether every earlier row is unchanged at the start of the new version."""
+    # A file with only a header holds no record yet, so its columns can change.
+    return old.count(b"\n") <= 1 or new.startswith(old)
+
+
+def audit(folder: Path | str) -> list[str]:
+    """Compare the log with every earlier version on this branch.
+
+    This finds a change that no check caught when it was made, such as a direct
+    push whose run was cancelled. A version that changed earlier rows is ignored,
+    so the audit passes again once those rows are restored.
+    """
+    folder = Path(folder)
+    shallow = _git(folder, "rev-parse", "--is-shallow-repository")
+    if shallow.returncode or shallow.stdout.strip() != b"false":
+        raise ValueError("an audit needs a git repository with its full history")
+    found = []
+    for name in COLUMNS:
+        listed = _git(folder, "log", "--first-parent", "--format=%h", "--", name)
+        if listed.returncode:
+            raise ValueError("an audit needs at least one commit")
+        kept, broken = b"", None
+        for commit in reversed(listed.stdout.decode().split()):
+            shown = _git(folder, "show", f"{commit}:./{name}")
+            if shown.returncode == 0 and _extends(shown.stdout, kept):
+                kept, broken = shown.stdout, None
+            else:
+                broken = broken or commit
+        path = folder / name
+        if not _extends(path.read_bytes() if path.exists() else b"", kept):
+            where = f"commit {broken}" if broken else "the working copy"
+            found.append(f"{name}: {where} changed or removed earlier rows")
     return found
 
 
