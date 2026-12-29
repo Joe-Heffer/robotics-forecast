@@ -12,7 +12,7 @@ from typing import Any
 
 import numpy as np
 
-from . import baseline, causal
+from . import baseline, causal, decision, rivals
 
 # Each model has a suffix, which its rows in the log add to the question's id.
 MODELS = {
@@ -20,6 +20,7 @@ MODELS = {
     "supply": "Supply-only model",
     "causal": "Causal model",
 }
+SUFFIXES = {rivals.TREND: "baseline", rivals.SUPPLY: "supply", rivals.FULL: "causal"}
 # A finite number of runs cannot support a probability of 0 or 1.
 FLOOR = 0.01
 MODEL_FILES = (
@@ -29,6 +30,11 @@ MODEL_FILES = (
     "src/robotics_forecast/causal.py",
 )
 HUMANOID, INDUSTRIAL, FULL = "humanoid", "industrial", "full"
+OUTPUTS = {
+    HUMANOID: decision.HUMANOIDS,
+    INDUSTRIAL: decision.INDUSTRIAL,
+    FULL: decision.OPERATIONS,
+}
 
 
 @dataclass(frozen=True)
@@ -45,6 +51,7 @@ class Query:
     test: Callable[[Any], np.ndarray]
     direct: bool = True
     note: str = ""
+    output: str = ""  # as in decision.py, if it differs from the usual one for `needs`
 
 
 def _above(year: int, level: float) -> Callable[[baseline.Paths], np.ndarray]:
@@ -140,6 +147,7 @@ QUERIES: dict[str, Query] = {
         lambda r: r.production_cost[:, _year(2030), 0] < 20_000,
         False,
         "Production cost below $20,000 in 2030",
+        output=decision.ROBOT_COST,
     ),
     "F63": Query(
         FULL,
@@ -166,6 +174,14 @@ def models_for(query: Query, year_2026: bool = False) -> tuple[str, ...]:
     return tuple(MODELS) if query.needs == HUMANOID else ("supply", "causal")
 
 
+def default_model(query: Query, year_2026: bool = False) -> str:
+    """The model that the decision record chooses for this question."""
+    models = models_for(query, year_2026)
+    chosen = SUFFIXES[decision.DEFAULT[query.output or OUTPUTS[query.needs]]]
+    # Where one row stands for every model, that row is the default.
+    return chosen if chosen in models else models[0]
+
+
 # The three models share one 2026 distribution, so only one row is logged.
 SAME_2026 = {"F01", "F02"}
 
@@ -186,6 +202,7 @@ def answers(register: dict[str, Any], samples: int | None = None) -> list[dict]:
     runs = simulate(register, samples)
     rows = []
     for key, query in QUERIES.items():
+        default = default_model(query, key in SAME_2026)
         for model in models_for(query, key in SAME_2026):
             share = probability(query, model, runs[model])
             rows.append(
@@ -194,6 +211,7 @@ def answers(register: dict[str, Any], samples: int | None = None) -> list[dict]:
                     "model": model,
                     "share": share,
                     "probability": min(max(round(share, 2), FLOOR), 1 - FLOOR),
+                    "default": model == default,
                     "direct": query.direct,
                     "note": query.note,
                 }

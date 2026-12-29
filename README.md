@@ -14,12 +14,13 @@ The aim is a causal model, with uncertainty, of the forces that set the pace of 
 ```sh
 uv sync
 uv run robotics-forecast validate   # check inputs, sources and references
-uv run robotics-forecast simulate   # baseline quantiles
+uv run robotics-forecast simulate   # trend line (published industrial forecast)
 uv run robotics-forecast simulate --model causal   # causal model (add --help for options)
+uv run robotics-forecast simulate --model causal --supply-only   # published humanoid forecast
 uv run robotics-forecast compare    # switch loops and policies one at a time
 uv run robotics-forecast parity     # which tasks pay back first, and where
 uv run robotics-forecast sensitivity   # rank the uncertain inputs and where to find evidence
-uv run robotics-forecast fit        # check the causal model against 2026
+uv run robotics-forecast fit        # match the causal model to history, before and after
 uv run robotics-forecast diff old.yaml assumptions.yaml --model causal   # effect of changed inputs
 uv run robotics-forecast backtest   # test the rival models on past series
 uv run robotics-forecast tournament # apply the decision rule and compare runs to 2035
@@ -47,7 +48,7 @@ The live website is published from `main` at [joe-heffer.github.io/robotics-fore
 | `backtests/` | Past series, published forecasts and what happened |
 | `forecasts/` | Append-only [prediction log](forecasts/README.md), question rules and resolutions |
 | `scenarios/` | [Four scenarios](scenarios/README.md) generated from simulation runs, with signposts |
-| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [self-driving labs (V2)](docs/self-driving-labs.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md), [decision rule](docs/decision-rule.md), [backtest results](docs/backtest-results.md), [open unknowns](docs/open-unknowns.md), [red-team checklist](docs/red-team-checklist.md), [release memos](docs/release-memos.md) |
+| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [self-driving labs (V2)](docs/self-driving-labs.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md), [decision rule](docs/decision-rule.md), [decision record](docs/decision-record.md), [backtest results](docs/backtest-results.md), [open unknowns](docs/open-unknowns.md), [red-team checklist](docs/red-team-checklist.md), [release memos](docs/release-memos.md) |
 
 ## Rules
 

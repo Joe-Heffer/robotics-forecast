@@ -8,6 +8,7 @@ import hashlib
 import json
 import math
 import re
+from concurrent.futures import ThreadPoolExecutor
 from html import escape
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from . import (
     assumptions,
     baseline,
     causal,
+    decision,
     explorer,
     history,
     priorities,
@@ -36,6 +38,12 @@ W, H, LEFT, RIGHT, TOP, BOTTOM = 720, 320, 66, 22, 18, 34
 WC, HC, LEFTC, RIGHTC, TOPC, BOTTOMC = 540, 270, 58, 18, 18, 32
 
 URL_RE = re.compile(r"(https?://\S+)")
+
+MODEL_LABELS = {
+    rivals.TREND: "Trend line",
+    rivals.SUPPLY: "Cost and supply",
+    rivals.FULL: "Full causal",
+}
 
 LIMIT_META = [
     ("demand", "Demand", "lim-demand"),
@@ -476,75 +484,57 @@ def _legend(*items: tuple[str, str]) -> str:
 
 
 def _humanoid_chart_block(
-    humanoid_base: dict[int, np.ndarray],
-    humanoid_causal: dict[int, np.ndarray],
+    models: dict[str, dict[int, np.ndarray]],
     past_humanoid: list[tuple[int, float]],
 ) -> str:
-    first_year = past_humanoid[0][0] if past_humanoid else min(humanoid_base)
-    years = list(range(first_year, max(humanoid_base) + 1))
+    """The published model with its range, and the medians of its rivals."""
+    chosen = decision.DEFAULT[decision.HUMANOIDS]
+    published = models[chosen]
+    rivals_shown = [name for name in models if name != chosen]
+    first_year = past_humanoid[0][0] if past_humanoid else min(published)
+    years = list(range(first_year, max(published) + 1))
     chart = Chart(years, [10, 100, 1000, 10000], log=True, fmt=_num_short)
 
-    base_med = [(y, float(q[1])) for y, q in humanoid_base.items()]
-    causal_med = [(y, float(q[1])) for y, q in humanoid_causal.items()]
-
-    marks = chart.band(humanoid_base, "") + chart.band(humanoid_causal, "s2")
-    marks += chart.line(base_med, "s1") + chart.line(causal_med, "s2")
-    marks += chart.dots(base_med, "s1", "baseline median", _num)
-    marks += chart.dots(causal_med, "s2", "causal V1 median", _num)
-
-    legend = [
-        ("s3", "Observed"),
-        ("s1", "Baseline median"),
-        ("range-s1", "Baseline 80%"),
-        ("s2", "Causal V1 median"),
-        ("range-s2", "Causal V1 80%"),
-    ]
+    label = MODEL_LABELS[chosen]
+    marks = chart.band(published, "")
+    legend = [("s3", "Observed"), ("s1", f"{label} median"), ("range-s1", "80% range")]
+    for name, css, key in zip(rivals_shown, ("s4", "s2"), ("dash", "s2"), strict=True):
+        median = [(y, float(q[1])) for y, q in models[name].items()]
+        marks += chart.line(median, css)
+        marks += chart.dots(median, css, f"{MODEL_LABELS[name].lower()} median", _num)
+        legend.append((key, f"{MODEL_LABELS[name]} median"))
+    median = [(y, float(q[1])) for y, q in published.items()]
+    marks += chart.line(median, "s1")
+    marks += chart.dots(median, "s1", f"{label.lower()} median", _num)
     if past_humanoid:
         if len(past_humanoid) > 1:
             marks += chart.line(past_humanoid, "s3")
         marks += chart.dots(past_humanoid, "s3", "observed (approx.)", _num)
 
+    order = [chosen, *rivals_shown]
     rows = [
-        (
-            y,
-            _num(humanoid_base[y][0]),
-            _num(humanoid_base[y][1]),
-            _num(humanoid_base[y][2]),
-            _num(humanoid_causal[y][0]) if y in humanoid_causal else "—",
-            _num(humanoid_causal[y][1]) if y in humanoid_causal else "—",
-            _num(humanoid_causal[y][2]) if y in humanoid_causal else "—",
-        )
-        for y in sorted(humanoid_base)
+        (y, *(_num(models[name][y][i]) for name in order for i in range(3)))
+        for y in sorted(published)
     ]
     name = "Humanoid shipments a year"
-    svg_html = chart.svg(
-        name, "Baseline and causal V1 forecasts to 2035 on a log scale", marks
-    )
+    svg_html = chart.svg(name, "Forecasts to 2035 on a log scale", marks)
     return (
         '<div class="chart-card">'
         f'<h3 class="chart-title" style="margin-top:0">{name}</h3>'
         '<p class="chart-sub">All uses worldwide, logarithmic scale (each gridline is '
         "10× the one below)</p>"
         f"<figure>{_legend(*legend)}{svg_html}"
-        "<figcaption>Supply limits compress the upper tail of the causal model "
-        "relative to the trend-line baseline. That is a disagreement between models, "
-        "not proof that the causal model is more accurate. The 2025 observation is "
-        "approximate; 2026 combines Counterpoint’s Jan–Sep floor with a Q4 "
-        "guess.</figcaption></figure>"
+        f"<figcaption>The published forecast is the {label.lower()} model. The other "
+        "lines are rival models, and the gaps between them do not show which is "
+        "right. The 2025 observation is approximate; 2026 combines Counterpoint’s "
+        "Jan–Sep floor with a Q4 guess.</figcaption></figure>"
         "<details><summary>Humanoid shipments: data table</summary>"
         + _table(
-            "Humanoid shipments a year, baseline and causal V1",
-            [
-                "Year",
-                "Base p10",
-                "Base p50",
-                "Base p90",
-                "Causal p10",
-                "Causal p50",
-                "Causal p90",
-            ],
+            "Humanoid shipments a year by model",
+            ["Year"]
+            + [f"{MODEL_LABELS[m]} {q}" for m in order for q in ("p10", "p50", "p90")],
             rows,
-            (1, 2, 3, 4, 5, 6),
+            tuple(range(1, 10)),
         )
         + "</details></div>"
     )
@@ -598,7 +588,9 @@ def _industrial_chart_block(
     )
 
 
-def _causal_north_star_blocks(result: causal.Result, register: dict[str, Any]) -> str:
+def _causal_north_star_blocks(
+    result: causal.Result, robot_cost: np.ndarray, register: dict[str, Any]
+) -> str:
     years = list(causal.YEARS)
     mobile = len(causal.MOBILE)
 
@@ -704,7 +696,6 @@ def _causal_north_star_blocks(result: causal.Result, register: dict[str, Any]) -
     mtbi = result.mtbi[:, :, 0, 0]
     h95 = mtbi * causal.H95_FACTOR
     sup = result.supervision[:, :, 0, 0]
-    prod = result.production_cost[:, :, 0]
     ceil = analysis.component_ceiling(result)
 
     def snap_row(label: str, sample: np.ndarray, fmt) -> tuple[str, ...]:
@@ -722,7 +713,12 @@ def _causal_north_star_blocks(result: causal.Result, register: dict[str, Any]) -
         snap_row("MTBI, hrs (humanoid totes)", mtbi, _fmt_num_auto),
         snap_row("H95 unattended horizon, hrs", h95, _fmt_num_auto),
         snap_row("Supervision, min / operating hr", sup, lambda v: f"{v:.1f}"),
-        snap_row("Humanoid production cost (China)", prod, _fmt_usd),
+        snap_row(
+            "Humanoid production cost (China), "
+            f"{MODEL_LABELS[decision.DEFAULT[decision.ROBOT_COST]].lower()} model",
+            robot_cost,
+            _fmt_usd,
+        ),
         snap_row("Component ceiling (humanoid eq./yr)", ceil, _num),
     ]
     snap_table = _table(
@@ -1738,6 +1734,7 @@ def _assumptions_block(register: dict[str, Any]) -> str:
         ("industrial", "Baseline: industrial installations", True),
         ("causal", "Causal model V1 inputs", False),
         ("policy_regimes", "Policy regimes (what-if overrides)", False),
+        ("fit", "History match", False),
     ]
     counts = {"measured": 0, "estimated": 0, "guess": 0}
     for g, _, _ in groups:
@@ -1856,11 +1853,25 @@ def render(
     n_backtest = backtest_draws or rivals.DRAWS
 
     base_runs = baseline.run(register)
-    humanoid_base = _quantiles_dict(base_runs["humanoid"])
     industrial_base = _quantiles_dict(base_runs["industrial"])
 
-    causal_result = causal.simulate(register, n=n_causal)
-    humanoid_causal = _causal_quantiles_dict(causal_result.humanoid_shipments)
+    # Two threads, because numpy releases the lock for most of the work.
+    with ThreadPoolExecutor(2) as pool:
+        causal_result, supply_result = pool.map(
+            lambda loops: causal.simulate(register, loops, n_causal),
+            (causal.Loops(), causal.SUPPLY_ONLY),
+        )
+    humanoid_models = {
+        rivals.TREND: _quantiles_dict(base_runs["humanoid"]),
+        rivals.SUPPLY: _causal_quantiles_dict(supply_result.humanoid_shipments),
+        rivals.FULL: _causal_quantiles_dict(causal_result.humanoid_shipments),
+    }
+    chosen = decision.DEFAULT[decision.HUMANOIDS]
+    humanoid = humanoid_models[chosen]
+    trend = humanoid_models[rivals.TREND]
+    robot_cost = {rivals.SUPPLY: supply_result, rivals.FULL: causal_result}[
+        decision.DEFAULT[decision.ROBOT_COST]
+    ].production_cost[:, :, 0]
     paid_sample = causal_result.paid_hours[..., : len(causal.MOBILE)].sum(axis=(2, 3))
     paid_q = _causal_quantiles_dict(paid_sample)
 
@@ -2018,19 +2029,21 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
     factories and warehouses to 2035—with every assumption, bottleneck, policy regime,
     and dated prediction on show.</p>
     <aside class="notice" aria-label="Status of this work">
-      <strong>Early work.</strong> Published forecasts still come from the trend-line
-      baseline, whose growth rates are mostly guesses. Version 1 of the causal model
-      is built and shown alongside it below, but its inputs are mostly guesses too and
-      it has not yet beaten the baseline in backtests. Do not quote these figures as
-      findings.
+      <strong>Early work.</strong> Humanoid shipments come from the
+      {MODEL_LABELS[chosen].lower()} model and industrial robots from the trend line,
+      as set out in the <a href="{REPO}/blob/main/docs/decision-record.md"
+      target="_blank" rel="noopener noreferrer">decision record</a>. The full causal
+      model supplies only what no simpler model can, and it has not been tested on
+      past data. Inputs to every model are mostly guesses. Do not quote these figures
+      as findings.
     </aside>
     <ul class="cards">
       <li>
         <span class="card-label">Humanoids shipped in 2030</span>
-        <strong class="card-value">{_num(humanoid_base[2030][1])}</strong>
-        <span class="card-sub">80% range: {_num_short(humanoid_base[2030][0])} –
-        {_num_short(humanoid_base[2030][2])}</span>
-        <span class="card-alt">Causal V1 median: {_num(humanoid_causal[2030][1])}</span>
+        <strong class="card-value">{_num(humanoid[2030][1])}</strong>
+        <span class="card-sub">80% range: {_num_short(humanoid[2030][0])} –
+        {_num_short(humanoid[2030][2])}</span>
+        <span class="card-alt">Trend-line median: {_num(trend[2030][1])}</span>
       </li>
       <li>
         <span class="card-label">Industrial robots in 2030</span>
@@ -2059,14 +2072,13 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
     <section id="forecasts">
       <p class="section-kicker">01 · Headline forecasts</p>
       <h2>Humanoid and industrial robot volumes</h2>
-      <p>The baseline median for humanoid shipments rises from
-      {_num(humanoid_base[2026][1])} in 2026 to {_num(humanoid_base[2035][1])} in
-      2035, with an 80% range running from {_num(humanoid_base[2035][0])} to
-      {_num(humanoid_base[2035][2])}. The causal V1 model lands at a similar 2035
-      median ({_num(humanoid_causal[2035][1])}) but a much tighter range
-      ({_num(humanoid_causal[2035][0])} to {_num(humanoid_causal[2035][2])}) because
-      factory and component limits cap fast runs.</p>
-      {_humanoid_chart_block(humanoid_base, humanoid_causal, past_humanoid)}
+      <p>The published median for humanoid shipments rises from
+      {_num(humanoid[2026][1])} in 2026 to {_num(humanoid[2035][1])} in 2035, with an
+      80% range running from {_num(humanoid[2035][0])} to {_num(humanoid[2035][2])}.
+      The trend line gives {_num(trend[2035][1])} ({_num(trend[2035][0])} to
+      {_num(trend[2035][2])}). On past series, ranges from both kinds of model were
+      often too narrow.</p>
+      {_humanoid_chart_block(humanoid_models, past_humanoid)}
       {_industrial_chart_block(industrial_base, past_industrial)}
     </section>
 
@@ -2078,7 +2090,7 @@ robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
       warehouses in China, the US and Europe (V1 scope): mean time between
       interventions (<code>MTBI</code>), cost per human-equivalent useful hour, and
       paid autonomous robot-hours.</p>
-      {_causal_north_star_blocks(causal_result, register)}
+      {_causal_north_star_blocks(causal_result, robot_cost, register)}
       {_causal_diagram()}
     </section>
 

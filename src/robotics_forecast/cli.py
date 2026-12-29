@@ -16,6 +16,7 @@ from . import (
     baseline,
     causal,
     diff,
+    fitting,
     forecast_log,
     history,
     publish,
@@ -96,10 +97,12 @@ def simulate_causal(args: argparse.Namespace) -> None:
     else:
         loops = causal.Loops(capital=args.capital)
     loops = causal.without(loops, args.off)
+    if args.cutoff and not args.fit:
+        raise ValueError("--cutoff needs --fit")
     overrides = causal.regime(register, args.policy)
     result = causal.simulate(register, loops, args.samples, overrides)
     if args.fit:
-        result = analysis.fit(register, result).result
+        result = fitting.fit(register, result, args.cutoff).result
     if args.format == "table":
         print_causal(result)
         return
@@ -216,26 +219,6 @@ def sensitivity(
     print(reports.sensitivity(register, samples, top, fmt, by, fixed))
 
 
-def fit(path: Path | str, samples: int | None) -> None:
-    register = assumptions.load(path)
-    before = causal.simulate(register, n=samples)
-    after = analysis.fit(register, before)
-    runs = len(after.index)
-    print(f"Effective runs after the 2026 check: {after.effective_runs:.0f} of {runs}")
-    print(f"\n{'result (10%, 50%, 90%)':<26}{'before':^27}{'after':^27}")
-    old, new = analysis.outcomes(before), analysis.outcomes(after.result)
-    for name in old:
-        cells = [_show(x) for o in (old, new) for x in analysis.quantiles(o[name])]
-        print(f"{name:<26}" + "".join(cells))
-    print("\nInputs the check changes most (shift is the Kolmogorov-Smirnov distance)")
-    print(f"{'input':<26}{'before':^27}{'after':^27}{'shift':>7}")
-    for row in after.narrowed[:8]:
-        cells = [_show(x) for x in row["before"] + row["after"]]
-        print(f"{row['input']:<26}" + "".join(cells) + f"{row['distance']:>7.2f}")
-    left = sum(r["distance"] < analysis.MATERIAL_DISTANCE for r in after.narrowed)
-    print(f"\n{left} of {len(after.narrowed)} uncertain inputs are left as judgement.")
-
-
 def show_scenarios(path: Path | str, samples: int | None, fmt: str) -> None:
     register = assumptions.load(path)
     records = scenarios.load_records(Path(path).parent)
@@ -314,12 +297,14 @@ def propose(args: argparse.Namespace) -> None:
             )
         return
     print("Share of runs that answer yes, beside the judged forecast in the log.")
-    print("Related figures are context: the question also needs someone to publish.\n")
+    print("Related figures are context: the question also needs someone to publish.")
+    print("* marks the model chosen for that output in docs/decision-record.md.\n")
     print(f"{'id':<6}{'model':<10}{'model says':>11}{'logged':>8}  note")
     for r in rows:
         logged = float(asked[r["id"]]["probability"])
         note = "" if r["direct"] else f"Related: {r['note']}"
-        print(f"{r['id']:<6}{r['model']:<10}{r['share']:>11.1%}{logged:>8.0%}  {note}")
+        model = r["model"] + ("*" if r["default"] else "")
+        print(f"{r['id']:<6}{model:<10}{r['share']:>11.1%}{logged:>8.0%}  {note}")
 
 
 def check_log(
@@ -541,7 +526,10 @@ def main(argv: list[str] | None = None) -> None:
     )
     options.add_argument("--policy", help="Policy regime from the assumptions file")
     options.add_argument(
-        "--fit", action="store_true", help="Drop runs that contradict 2026"
+        "--fit", action="store_true", help="Weight runs by how well they match history"
+    )
+    options.add_argument(
+        "--cutoff", type=date.fromisoformat, help="With --fit, as for the fit command"
     )
     options.add_argument("--format", choices=("table", "json", "csv"), default="table")
 
@@ -549,7 +537,7 @@ def main(argv: list[str] | None = None) -> None:
         ("compare", "Switch loops and policies one at a time"),
         ("parity", "Show which tasks pay back first, by region and robot type"),
         ("sensitivity", "Rank the uncertain inputs of the causal model"),
-        ("fit", "Check the causal model against 2026 and report the effect"),
+        ("fit", "Match the causal model to history and report the effect"),
     ):
         sub = subparsers.add_parser(name, help=text)
         sub.add_argument("--assumptions", default="assumptions.yaml")
@@ -571,6 +559,13 @@ def main(argv: list[str] | None = None) -> None:
                 "--fixed",
                 action="store_true",
                 help="Also move each fixed input by 10%% (takes about 20 seconds)",
+            )
+            sub.add_argument("--format", choices=reports.FORMATS, default="text")
+        if name == "fit":
+            sub.add_argument(
+                "--cutoff",
+                type=date.fromisoformat,
+                help="Use only evidence public by this date, YYYY-MM-DD",
             )
             sub.add_argument("--format", choices=reports.FORMATS, default="text")
         if name == "parity":
@@ -734,7 +729,7 @@ def main(argv: list[str] | None = None) -> None:
                 parser.error(str(error))
         else:
             changed = args.samples or args.off or args.supply_only or args.policy
-            changed = changed or args.fit or args.capital != "random"
+            changed = changed or args.fit or args.cutoff or args.capital != "random"
             if changed or args.format != "table":
                 sim_parser.error("these options need --model causal")
             simulate(args.assumptions)
@@ -750,7 +745,11 @@ def main(argv: list[str] | None = None) -> None:
             args.assumptions, args.samples, args.top, args.format, args.by, args.fixed
         )
     elif args.command == "fit":
-        fit(args.assumptions, args.samples)
+        register = assumptions.load(args.assumptions)
+        try:
+            print(reports.fit(register, args.samples, args.cutoff, args.format))
+        except ValueError as error:
+            parser.error(str(error))
     elif args.command == "validate":
         validate(args.assumptions, args.observations, args.stale_days)
     elif args.command == "diff":

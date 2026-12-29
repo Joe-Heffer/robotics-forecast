@@ -1,11 +1,25 @@
 """Backtest, tournament and sensitivity reports as text, Markdown or JSON."""
 
 import json
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from pathlib import Path
 from typing import Any
 
-from . import analysis, causal, forecast_log, history, priorities, rivals, scoring
+import numpy as np
+
+from . import (
+    analysis,
+    causal,
+    decision,
+    fitting,
+    forecast_log,
+    history,
+    priorities,
+    rivals,
+    scoring,
+)
+from .assumptions import values
 from .scenarios import SCENARIOS
 
 FORMATS = ("text", "markdown", "json")
@@ -213,8 +227,26 @@ def tournament(
     report.note(
         "The full causal model has no backtest on any output or horizon, so it cannot "
         "win here. It copies industrial installations from the trend line, which is a "
-        "tie. The trend line keeps supplying the published forecasts until issue 32 "
-        "is settled."
+        "tie."
+    )
+    report.table(
+        "decision",
+        "Model that supplies the published forecasts (docs/decision-record.md)",
+        [
+            {
+                **vars(c),
+                "follows_rule": c.follows_rule,
+                "why": decision.REASONS[c.output],
+            }
+            for c in decision.record()
+        ],
+        {
+            "Output": _of("output"),
+            "Years ahead": _of("horizon"),
+            "Rule picks": lambda r: r["rule"] or "-",
+            "Default": _of("model"),
+            "Why": _of("why"),
+        },
     )
     shown = [r for r in forward if r["year"] in analysis.KEY_YEARS]
     report.table(
@@ -251,6 +283,165 @@ def tournament(
         },
     )
     _coverage(report)
+    return report.text()
+
+
+def _figure(value: float) -> str:
+    if not np.isfinite(value):
+        return "never"
+    size = abs(value)
+    digits = 0 if size >= 100 else 1 if size >= 10 else 2 if size >= 0.1 else 3
+    return f"{value:,.{digits}f}"
+
+
+def _range(row_or_values) -> str:
+    return ", ".join(_figure(x) for x in row_or_values)
+
+
+SHIPMENT_YEARS = [f"shipments_{year}" for year in analysis.KEY_YEARS]
+
+
+def fit(
+    register: dict[str, Any],
+    samples: int | None,
+    cutoff: date | None = None,
+    fmt: str = "text",
+) -> str:
+    cutoff = cutoff or register["fit_cutoff"]
+    fitting.check_cutoff(register, cutoff)
+    with ThreadPoolExecutor(2) as pool:
+        prior, published = pool.map(
+            lambda loops: causal.simulate(register, loops, samples),
+            (causal.Loops(), causal.SUPPLY_ONLY),
+        )
+    after = fitting.fit(register, prior, cutoff)
+    runs = len(after.index)
+    report = Report("History match of the causal model", fmt)
+    report.data["cutoff"] = cutoff.isoformat()
+    report.data["runs"] = runs
+    report.data["effective_runs"] = after.effective_runs
+    report.note(
+        f"Evidence public by {cutoff}. {after.effective_runs:,.0f} effective runs of "
+        f"{runs:,} remain. Ranges are the 10%, 50% and 90% points."
+    )
+    if after.skipped:
+        report.note("Left out by the cutoff: " + "; ".join(after.skipped) + ".")
+    report.table(
+        "prior_check",
+        "Prior check: runs rejected as absurd",
+        after.rejected,
+        {"Rule": _of("rule"), "Runs": _of("share", lambda x: f"{x:.2%}")},
+    )
+    kept = fitting.weights(np.ones(runs, bool), [])
+    found = [
+        {
+            "target": t.name,
+            "kind": t.kind,
+            "observed": t.observed,
+            "implied": analysis.quantiles(t.implied).tolist(),
+            "after": analysis.quantiles(t.implied[after.index]).tolist(),
+            "over": float((t.z > 0).mean()),
+            "alone": fitting.effective(fitting.weights(kept > 0, [t])) / runs,
+        }
+        for t in after.targets
+    ]
+    report.table(
+        "targets",
+        "Targets",
+        found,
+        {
+            "Target": _of("target"),
+            "Observed": lambda r: (
+                ("at most " if r["kind"] == "at most" else "") + _figure(r["observed"])
+            ),
+            "Model before": _of("implied", _range),
+            "Model after": _of("after", _range),
+            "Runs above": _of("over", _percent),
+            "Effective runs, this target alone": _of("alone", _percent),
+        },
+    )
+    old, new = analysis.outcomes(prior), analysis.outcomes(after.result)
+    report.table(
+        "results",
+        "Results before and after",
+        [
+            {
+                "result": name,
+                "before": analysis.quantiles(old[name]).tolist(),
+                "after": analysis.quantiles(new[name]).tolist(),
+                "distance": analysis.distance(old[name], new[name]),
+            }
+            for name in old
+        ],
+        {
+            "Result": _of("result"),
+            "Before": _of("before", _range),
+            "After": _of("after", _range),
+            "Distance": _of("distance", _two),
+        },
+    )
+
+    def case(label, weight, result=prior):
+        index = fitting.resample(weight, register["seed"])
+        found = analysis.outcomes(result)
+        return {
+            "case": label,
+            "effective": fitting.effective(weight) / len(weight),
+            **{
+                k: analysis.quantiles(found[k][index]).tolist()
+                for k in (*SHIPMENT_YEARS, "mtbi_2035", "paid_hours_2035")
+            },
+        }
+
+    kept, _ = fitting.prior_check(prior, values(register, "fit")["prior_limits"])
+    guesses = np.where(
+        kept,
+        after.weight * np.exp(-0.5 * fitting.capability_what_if(register, prior)),
+        0,
+    )
+    matched = fitting.fit(register, published, cutoff)
+    equal = np.ones(runs) / runs
+    cases = [
+        case("Full causal, before", equal),
+        case("Full causal, after", after.weight),
+        case("After, errors halved", fitting.weights(kept, after.targets, 0.5)),
+        case("After, errors doubled", fitting.weights(kept, after.targets, 2.0)),
+        case("After, plus our own past MTBI guesses", guesses / guesses.sum()),
+        case("Cost and supply, before", equal, published),
+        case("Cost and supply, after", matched.weight, published),
+    ]
+    report.table(
+        "cases",
+        "How far the results depend on the choices made in matching",
+        cases,
+        {
+            "Case": _of("case"),
+            "Effective runs": _of("effective", _percent),
+            **{f"Shipments {k[-4:]}": _of(k, _range) for k in SHIPMENT_YEARS},
+            "MTBI 2035": _of("mtbi_2035", _range),
+            "Paid hours 2035": _of("paid_hours_2035", _range),
+        },
+    )
+    informed = sum(r["informed"] for r in after.inputs)
+    report.table(
+        "inputs",
+        f"Inputs: {informed} informed by history, {len(after.inputs) - informed} left "
+        "as judgement",
+        after.inputs,
+        {
+            "Input": _of("input"),
+            "Status": _of("status"),
+            "Before": _of("before", _range),
+            "After": _of("after", _range),
+            "Width kept": _of("width", _percent),
+            "Distance": _of("distance", _two),
+            "History": lambda r: "informs" if r["informed"] else "silent",
+        },
+    )
+    report.note(
+        "History informs an input if the match moves it by a Kolmogorov-Smirnov "
+        f"distance of {analysis.MATERIAL_DISTANCE:g} or more."
+    )
     return report.text()
 
 
