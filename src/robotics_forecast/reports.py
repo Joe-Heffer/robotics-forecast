@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 from . import analysis, causal, forecast_log, history, priorities, rivals, scoring
+from .scenarios import SCENARIOS
 
 FORMATS = ("text", "markdown", "json")
 Row = dict[str, Any]
@@ -363,6 +364,53 @@ def sensitivity(
             "These inputs have one value and no range, so the tables above cannot "
             "show them. Shares are capped at 100%."
         )
+    return report.text()
+
+
+def scenarios(summary: Row, fmt: str = "text") -> str:
+    report = Report("Scenarios from the causal model", fmt)
+    report.note(
+        "Rules place each run in one scenario. Probabilities hold only if the causal "
+        "model is right. Now takes account of signposts with evidence."
+    )
+    rows = [
+        {"scenario": s.name, "start": start, "now": now, "rule": s.rule}
+        for s, start, now in zip(
+            SCENARIOS, summary["prior"], summary["current"], strict=True
+        )
+    ]
+    report.table(
+        "scenarios",
+        "Probabilities",
+        rows,
+        {
+            "Scenario": _of("scenario"),
+            "Start": _of("start", _percent),
+            "Now": _of("now", _percent),
+        },
+    )
+    report.bullets(f"{s.name}: {s.rule}" for s in SCENARIOS)
+    posts = [
+        {
+            "id": post["id"],
+            "event": post["signpost"].event,
+            "chance": post["chance"],
+            "answer": answer,
+            "probabilities": post[answer],
+            "evidence": summary["records"].get(post["id"]),
+        }
+        for post in summary["signposts"]
+        for answer in ("yes", "no")
+        if post[answer]
+    ]
+    columns: dict[str, Any] = {
+        "Signpost": _of("event", lambda x: x.replace("`", "")),
+        "Chance": _of("chance", _percent),
+        "Answer": _of("answer"),
+    }
+    for i, s in enumerate(SCENARIOS):
+        columns[s.name] = lambda row, i=i: _percent(row["probabilities"][i])
+    report.table("signposts", "If a signpost is settled", posts, columns)
     return report.text()
 
 

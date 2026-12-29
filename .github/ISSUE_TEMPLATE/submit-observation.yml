@@ -1,0 +1,49 @@
+name: Submit an observation
+description: Share a published figure that the project should record or use to settle a signpost.
+title: "Observation: "
+labels: [data]
+body:
+  - type: input
+    id: figure
+    attributes:
+      label: Figure and unit
+      placeholder: 12.5 operating hours between interventions
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: What it covers
+      description: Period, region, type of robot, task, and how the source defines the measure.
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source link
+    validations:
+      required: true
+  - type: dropdown
+    id: source_type
+    attributes:
+      label: Source type
+      options:
+        - primary (the organisation that made the measurement)
+        - secondary (a report about it)
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: Status
+      options:
+        - measured (observed directly)
+        - estimated (derived from data)
+        - guess (judgement)
+    validations:
+      required: true
+  - type: textarea
+    id: doubts
+    attributes:
+      label: Reasons for doubt (optional)
+      description: For example, a vendor’s own claim, remote help that was not disclosed, or one good run picked from many.

@@ -1,0 +1,47 @@
+name: Challenge an assumption
+description: Say why an input is wrong, or why its range is too narrow or too wide.
+title: "Challenge: "
+labels: [modeling]
+body:
+  - type: input
+    id: input
+    attributes:
+      label: Input
+      description: Its name in assumptions.yaml. Say so here if your challenge is to an equation or something missing.
+      placeholder: mtbi_annual_growth
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What should it be?
+      description: A value or a range, with units. A range too narrow for the evidence is a fair challenge.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Link to primary sources where you can. Quote the figure, and do not paste copyrighted reports. Write “judgement” if you have no source.
+    validations:
+      required: true
+  - type: dropdown
+    id: status
+    attributes:
+      label: How strong is the evidence?
+      options:
+        - measured (observed directly)
+        - estimated (derived from data)
+        - guess (judgement)
+    validations:
+      required: true
+  - type: textarea
+    id: effect
+    attributes:
+      label: Effect on results (optional)
+      description: Copy the result from the Assumption Explorer, or leave this for the maintainer.
+  - type: input
+    id: interest
+    attributes:
+      label: Interests (optional)
+      description: Any stake in the answer, such as working for a robot maker.
