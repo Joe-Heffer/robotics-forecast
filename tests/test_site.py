@@ -9,9 +9,13 @@ ROOT = Path(__file__).parent.parent
 
 
 def _build_fast(out: Path, root: Path = ROOT) -> str:
-    return site.build(root, out, causal_samples=500, compare_samples=200).read_text(
-        encoding="utf-8"
-    )
+    return site.build(
+        root,
+        out,
+        causal_samples=500,
+        compare_samples=200,
+        backtest_draws=200,
+    ).read_text(encoding="utf-8")
 
 
 def test_site_builds_with_every_prediction(tmp_path):
@@ -53,11 +57,20 @@ def test_site_includes_causal_sections_and_datasets(tmp_path):
         "What limits humanoid output over time?",
         "When do tasks reach 24-month payback?",
         "Which uncertain inputs move the forecast most?",
+        "Research priorities (2035 variance share)",
+        "https://github.com/Joe-Heffer/robotics-forecast/issues/10",
         "Switching loops and trade regimes one at a time",
         "No supply limits",
         "Decoupling",
+        "Rival model tournament",
+        "Published forecasts vs. no change",
+        "FAA",
+        "CARB",
+        "Empirical learning rates",
+        "What the tests cover",
     ):
         assert expected in page
+    assert "still need broader historical S-curve backtests (issue 16)" not in page
     assert "__BG(" not in page
     assert 'class="heat"' in page
 
