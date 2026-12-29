@@ -2,7 +2,7 @@
 
 The causal model credits every fall in production cost, above a floor, to cumulative output. This page records the evidence that part of the fall comes with time instead, and tests a variant of the model that allows for it (issue #56).
 
-**The time trend is off by default.** Turning it on lowers median shipments in 2035 by 5%, which is not material. It roughly halves the effect that extra output has on 2035 shipments.
+**The time trend is off by default.** Turning it on lowers median shipments in 2035 by 4%, which is not material. It roughly halves the effect that extra output has on 2035 shipments.
 
 ## Evidence
 
@@ -56,14 +56,14 @@ Medians from 25,000 paired runs. Robots are in thousands and hours in millions.
 
 | Case | Shipments 2030 | Shipments 2035 | Paid hours 2030 | Paid hours 2035 | Cost to make a humanoid, 2035 |
 |---|---|---|---|---|---|
-| Default | 243 | 970 | 129 | 1,466 | US$20,200 |
-| Time trend | 235 | 925 | 123 | 1,372 | US$21,900 |
-| Time trend, share fixed at 70% | 231 | 907 | 120 | 1,337 | US$22,600 |
-| No effect of output on cost | 201 | 669 | 100 | 934 | US$38,800 |
-| Time trend, no effect of output on cost | 213 | 781 | 109 | 1,120 | US$30,000 |
+| Default | 243 | 966 | 129 | 1,445 | US$20,200 |
+| Time trend | 234 | 923 | 124 | 1,357 | US$21,900 |
+| Time trend, share fixed at 70% | 231 | 905 | 121 | 1,322 | US$22,600 |
+| No effect of output on cost | 200 | 669 | 101 | 940 | US$38,800 |
+| Time trend, no effect of output on cost | 213 | 780 | 110 | 1,117 | US$30,000 |
 
 * **The variant is not material.** The largest shift in shipments or paid hours is a Kolmogorov–Smirnov distance of 0.04, against a threshold of 0.1.
-* **It matters for the cost loop.** Removing the effect of output on cost lowers 2035 shipments by 300,000 in the default model and by 144,000 with the trend on. Claims that extra demand or subsidy lowers cost are therefore weaker than the default model suggests.
+* **It matters for the cost loop.** Removing the effect of output on cost lowers 2035 shipments by 297,000 in the default model and by 143,000 with the trend on. Claims that extra demand or subsidy lowers cost are therefore weaker than the default model suggests.
 * **Cost ends higher** because the model’s robot output grows faster than solar or batteries did, and the trend does not speed up with it.
 
 Run `robotics-forecast compare`, or `robotics-forecast simulate --model causal --time-trend`. `compare` uses 10,000 runs, so its medians differ slightly from these.

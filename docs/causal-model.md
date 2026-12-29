@@ -189,8 +189,8 @@ The model steps through 2026 to 2035 for 50,000 random runs. 2026 deliveries of 
 | Competition | Buyers invest if payback is within their limit. Types share each task by cost, and shares never exceed the work available. | Displaced workers’ wages do not respond |
 | Adoption | Bass model: a share of the remaining gap closes each year, and faster as peers adopt. Pilots continue at the 2026 rate and follow funding. | One pace for all regions and tasks |
 | Production cost | Wright’s law above a floor, with some learning shared between humanoids and mobile manipulators | No separate curves for components. A [time trend](cost-time-trend.md) can take part of the fall, and is off by default. |
-| Assembly | Capacity in China, the US and Europe. Buyers choose makers by landed cost. | Other producing countries are left out |
-| Components | Worldwide ceilings for reducers, roller screws and hands, shared with humanoids for other uses | Motors, sensors and compute are left out, and parts cannot be substituted |
+| Assembly | Capacity in China, the US, Europe, South Korea and Japan. Buyers choose makers by landed cost and a fixed preference. | South Korea and Japan make robots but do not buy them. Their low preference keeps first-choice orders near their share of output. |
+| Components | Worldwide ceilings for reducers, roller screws, hands and motors, shared with humanoids for other uses | Batteries and sensors are left out because [their ceilings are far off](empirical-data.md#supply-ceilings-and-shared-vs-dedicated-capacity). Chips are left out for want of data. Parts cannot be substituted |
 | New capacity | Makers project recent order growth over a lead time of one year for assembly and two for components, with a yearly growth limit | Capacity never closes |
 | Capital | One random slump by default. `--capital loop` makes funding respond to growth in shipments. | See [results](causal-results.md#what-each-part-adds) |
 | Policy | Tariffs, a possible Section 232 tariff, import bans, Chinese export controls on components, purchase subsidies and the year humanoids are certified to work near people | Tariffs on components are left out, because [they change little](causal-results.md#what-each-part-adds). China’s share of components is constant. |
@@ -199,7 +199,7 @@ Fixed arms are not held back by supply, because their industry is large and matu
 
 **Industrial installations are copied from the baseline.** The causal model does not explain them, so on that series it ties with the trend line and gains no credit.
 
-**Export controls** reserve China’s share of each component for makers in China. Makers in the US and Europe can then build only as many robots as the rest of the world’s components allow. Orders they cannot fill pass to Chinese factories, unless robots made in China are barred.
+**Export controls** reserve China’s share of each component for makers in China. Makers in other countries can then build only as many robots as the rest of the world’s components allow. Orders they cannot fill pass to Chinese factories, unless robots made in China are barred.
 
 `parity` lists the first year in which each robot type pays back within 24 months in at least half of runs, by region and task. `compare` changes one part at a time. `--supply-only` keeps costs and supply limits, holds capability at its 2026 level and holds funding constant.
 

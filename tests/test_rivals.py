@@ -299,12 +299,13 @@ def test_every_uncertain_input_has_a_lead(ranking):
 def test_fixed_inputs_leave_out_distributions(register):
     small = {**register, "causal": dict(register["causal"])}
     names = {row["input"] for row in analysis.fixed_inputs(small, n=20)}
-    assert {"wage", "origin_cost"} <= names
+    assert {"worker_hours", "origin_cost"} <= names
     assert (
         not {
             "mtbi_2026",
             "good_output_share",
             "availability",
+            "wage",
             "other_use_growth_decay",
             "service_life",
             "import_ban",

@@ -8,6 +8,7 @@ import pytest
 
 from robotics_forecast import (
     assumptions,
+    calibration,
     causal,
     cli,
     decision,
@@ -137,6 +138,43 @@ def test_recorded_rule_matches_the_backtests(register):
     found = {(w["output"], w["horizon"]): w["model"] for w in winners}
     recorded = {(o, h): m for o, row in decision.RULE.items() for h, m in row.items()}
     assert found == recorded
+
+
+def test_recorded_errors_match_the_backtests(register):
+    rows = rivals.calibration(
+        rivals.backtest(register, history.load(ROOT / "backtests"))
+    )
+    found = {row["horizon"]: row["needed"] for row in rows}
+    assert found == pytest.approx(calibration.ERROR_80, abs=0.02)
+    # Ranges set by the other domains hold far more than the model's own.
+    for row in rows:
+        assert row["left_out"] > row["own"] and 0.7 < row["left_out"] < 0.9
+
+
+def test_calibration_widens_only_what_is_too_narrow(register):
+    raw = causal.simulate(register, causal.SUPPLY_ONLY, N)
+    wide = calibration.widen(raw)
+    a, b = (np.log(r.humanoid_shipments) for r in (raw, wide))
+    np.testing.assert_allclose(
+        wide.other_shipments / wide.humanoid_shipments,
+        raw.other_shipments / raw.humanoid_shipments,
+        rtol=1e-4,
+    )
+    np.testing.assert_allclose(a[:, 0], b[:, 0], rtol=1e-5)
+    for y in range(1, len(causal.YEARS)):
+        before, after = (np.quantile(x[:, y], (0.1, 0.5, 0.9)) for x in (a, b))
+        assert after[1] == pytest.approx(before[1], rel=1e-4)
+        need = np.interp(
+            y, list(calibration.ERROR_80), list(calibration.ERROR_80.values())
+        )
+        for was, now in zip(np.diff(before), np.diff(after), strict=True):
+            assert now == pytest.approx(max(was, need), rel=1e-3)
+
+
+def test_surges_are_followed_by_slower_growth():
+    found = rivals.after_surges(history.load(ROOT / "backtests"))
+    assert len(found) > 10
+    assert 0.2 < np.median([row["ratio"] for row in found]) < 0.5
 
 
 def test_document_states_the_same_decision():

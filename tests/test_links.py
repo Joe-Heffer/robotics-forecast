@@ -44,6 +44,7 @@ RAISED = {
     "other_use_growth": {"low": 0.25, "mode": 0.65, "high": 1.05},
     "assembly_capacity_2026": {"p10": 105, "p90": 240},
     "component_capacity_2026": {
+        "motors": {"p10": 675, "p90": 2700},
         "reducers": {"p10": 225, "p90": 675},
         "roller_screws": {"p10": 150, "p90": 675},
         "hands": {"p10": 105, "p90": 450},

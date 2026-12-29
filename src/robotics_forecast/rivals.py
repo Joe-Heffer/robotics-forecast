@@ -226,6 +226,7 @@ def backtest(
                             "pinball_90": pinball(high, y, 0.9),
                             "covered": coverage(low, high, y),
                             "ape": abs(math.exp(mid - y) - 1),
+                            "error": abs(mid - y),
                         }
                     )
     return rows
@@ -328,6 +329,77 @@ def decide(rows: list[Row]) -> tuple[list[Row], list[Row]]:
                     incumbent = challenger
             winners.append({"output": output, "horizon": h, "model": incumbent})
     return winners, contests
+
+
+def _weighted_quantile(groups: list[list[float]], q: float) -> float:
+    """Quantile over groups of any size that count equally."""
+    pairs = sorted((x, 1 / len(g) / len(groups)) for g in groups for x in g)
+    below = np.cumsum([w for _, w in pairs])
+    return pairs[int(np.searchsorted(below, q - 1e-9))][0]
+
+
+def calibration(rows: list[Row], model: str = SUPPLY) -> list[Row]:
+    """Range that would have held 80% of a model's past volume forecasts.
+
+    `left_out` tests it: each domain is checked against a range set by the others.
+    """
+    out = []
+    for h in HORIZONS:
+        errors, covered = defaultdict(list), defaultdict(list)
+        for r in rows:
+            if (r["output"], r["model"], r["horizon"]) == ("volume", model, h):
+                errors[r["domain"]].append(r["error"])
+                covered[r["domain"]].append(r["covered"])
+        if len(errors) < MIN_DOMAINS:
+            continue
+        held = []
+        for domain, found in errors.items():
+            others = [v for d, v in errors.items() if d != domain]
+            held.append(np.mean(np.array(found) <= _weighted_quantile(others, 0.8)))
+        out.append(
+            {
+                "horizon": h,
+                "domains": len(errors),
+                "own": float(np.mean([np.mean(v) for v in covered.values()])),
+                "needed": float(_weighted_quantile(list(errors.values()), 0.8)),
+                "left_out": float(np.mean(held)),
+            }
+        )
+    return out
+
+
+SURGE = 1.8  # growth in a year that counts as a surge, as a multiple
+
+
+def after_surges(series: dict[tuple[str, str], Series]) -> list[Row]:
+    """Growth in yearly volume the year after a surge, as a share of the surge.
+
+    Totals and fleets are turned into yearly additions, to match shipments.
+    """
+    out = []
+    for (domain, _), one in series.items():
+        if one.kind.output != "volume":
+            continue
+        level = one.actual()
+        flow = (
+            {y: level[y] - level[y - 1] for y in level if y - 1 in level}
+            if one.kind.stock
+            else level
+        )
+        for year in sorted(flow):
+            run = [flow.get(year + d, 0) for d in (-1, 0, 1)]
+            if min(run) > 0 and run[1] / run[0] >= SURGE:
+                surge, after = np.diff(np.log(run))
+                out.append(
+                    {
+                        "domain": domain,
+                        "year": year,
+                        "surge": float(surge),
+                        "after": float(after),
+                        "ratio": float(after / surge),
+                    }
+                )
+    return out
 
 
 def published(forecasts: list[dict]) -> list[Row]:

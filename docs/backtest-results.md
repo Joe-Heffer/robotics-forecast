@@ -29,6 +29,23 @@ The [decision record](decision-record.md) says how this sets the published forec
 * **Hindsight.** Solar, battery and sequencing figures are revised versions. The ranges tested in rung 2 were set in 2026.
 * **Untested parts.** Payback, competition between robot types, adoption and policy have no test here.
 
+## Correcting the ranges
+
+The cost and supply model’s own 80% ranges held 37% to 63% of outcomes. The table gives the range that would have held 80%, with equal weight for each domain. The last column is the fair test, because it checks each domain against a range set only by the others.
+
+| Years ahead | Domains | Model’s own range held | Range needed each side of the median | Held, when set by the other domains |
+|---|---|---|---|---|
+| 1 | 4 | 63% | ×/÷ 1.2 | 77% |
+| 3 | 4 | 53% | ×/÷ 1.5 | 83% |
+| 5 | 4 | 37% | ×/÷ 2.1 | 72% |
+| 8 | 3 | 44% | ×/÷ 4.3 | 80% |
+
+The published humanoid forecast is now at least this wide on each side of its median (`src/robotics_forecast/calibration.py`). A test fails if the backtests stop matching the figures it uses. The full causal model is not widened, because it has no backtest.
+
+* **Little changes before 2032.** The guessed inputs already give humanoids a wider range than the backtest version of the model has. In 2030 the top of the range rises from 428,000 to 447,000.
+* **Later years widen a lot.** The 2035 range goes from 222,000–2,787,000 to 196,000–3,565,000.
+* **It may still be too narrow.** Humanoids are growing faster than most of the series tested, and forecast windows overlap.
+
 ## Published forecasts
 
 | Series | Forecaster | Forecasts | Vintages | Average error | No change | Too high |
@@ -59,10 +76,10 @@ Median humanoid shipments, in thousands. Distance from the trend line runs from 
 |---|---|---|---|---|
 | No change | 56 | 56 | 56 | 0.85 |
 | Trend line | 96 | 292 | 968 | 0 |
-| Cost and supply | 89 | 255 | 844 | 0.22 |
-| Full causal | 87 | 244 | 967 | 0.24 |
+| Cost and supply | 89 | 254 | 844 | 0.22 |
+| Full causal | 87 | 244 | 964 | 0.24 |
 
-Supply limits explain most of the gap. Removing them raises the 2030 median from 244 to 333. AI progress matters only by 2035 (844 to 1,035), and the data loop adds almost nothing. These runs show disagreement. They say nothing about which model is right.
+Supply limits explain most of the gap. Removing them raises the 2030 median from 244 to 333. AI progress matters only by 2035 (844 to 1,032), and the data loop adds almost nothing. These runs show disagreement. They say nothing about which model is right.
 
 ## Which inputs to research first
 
@@ -74,10 +91,10 @@ The table shows the share of variance that would go if each input were known, av
 | 2 | `annual_log_sd` (9%) | `mtbi_annual_growth` (17%) | `mtbi_ceiling` (13%) |
 | 3 | `monitoring_half_mtbi` (7%) | `other_use_growth` (9%) | `other_use_growth` (10%) |
 | 4 | `other_use_growth` (6%) | `monitoring_half_mtbi` (8%) | `mtbi_2026` (4%) |
-| 5 | `scheduled_hours` (5%) | `annual_log_sd` (4%) | `adoption_external` (4%) |
+| 5 | `scheduled_hours` (4%) | `annual_log_sd` (4%) | `adoption_external` (4%) |
 | 6 | `mtbi_annual_growth` (3%) | `mtbi_ceiling` (4%) | `component_growth_limit` (3%) |
-| 7 | `paid_share_2026` (2%) | `scheduled_hours` (3%) | `scheduled_hours` (3%) |
-| 8 | `intervention_minutes` (2%) | `adoption_external` (2%) | `annual_log_sd` (3%) |
+| 7 | `paid_share_2026` (2%) | `scheduled_hours` (3%) | `annual_log_sd` (3%) |
+| 8 | `intervention_minutes` (2%) | `adoption_external` (2%) | `scheduled_hours` (3%) |
 | 9 | `humanoid.slump` (2%) | `humanoid_cost_2026` (2%) | `monitoring_half_mtbi` (3%) |
 | 10 | `mobile_manipulators_2026` (1%) | `integration_cost` (2%) | `humanoid_cost_2026` (3%) |
 
@@ -87,6 +104,6 @@ The table shows the share of variance that would go if each input were known, av
 
 For shipments alone, use `sensitivity --by shipments`. Reliability hardly matters there, because most humanoids go to other uses.
 
-**Fixed inputs** have no range, so they cannot appear above. `other_use_growth_decay` was one until it was given a range (0.80 to 0.96, most likely 0.88), because moving it from 10% below to 10% above changed the 2035 shipment median by 87%. `good_output_share` (0.90 to 0.995, most likely 0.97) and `availability` (0.78 to 0.95, most likely 0.88) were given ranges for the same reason. The test on `good_output_share` lowered the 2035 US cost median by 46%, and the test on `availability` raised paid hours by 25%. Neither reaches the top ten above. Of those still fixed, `origin_cost` matters most for use. The same test on it lowers paid hours by 21% and raises US cost by 10%. `mtbi_task_factor` and `mtbi_type_factor` each raise `MTBI` by 10%.
+**Fixed inputs** have no range, so they cannot appear above. `other_use_growth_decay` was one until it was given a range (0.80 to 0.96, most likely 0.88), because moving it from 10% below to 10% above changed the 2035 shipment median by 87%. `good_output_share` (0.90 to 0.995, most likely 0.97) and `availability` (0.78 to 0.95, most likely 0.88) were given ranges for the same reason. The test on `good_output_share` lowered the 2035 US cost median by 46%, and the test on `availability` raised paid hours by 25%. Neither reaches the top ten above. Of those still fixed, `origin_cost` matters most for use. The same test on it lowers paid hours by 21% and raises US cost by 9%. `mtbi_task_factor` and `mtbi_type_factor` each raise `MTBI` by 10%.
 
 Rankings depend on the range given to each guess. The `feasibility` ratings in the report are rough judgements.
