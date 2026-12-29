@@ -82,6 +82,8 @@ Claude set F01 to F20 on 29 December 2026, using judgement and the baseline simu
 
 Claude set F30 to F67 on the same day, after a web search for most of them. Some of the facts given as reasons come from press reports that were not checked against the original filings. Rows with a model suffix are unadjusted simulation output from commit `aebc212`.
 
+F68 to F70 were added on the same day with the [laboratory model](../docs/self-driving-labs.md). They are judgement, not output of that model. They are credited to the author of pull request 47, which does not say whether an AI model was used.
+
 The five outside forecasts recorded that day are all point forecasts. One search found no prediction market or Metaculus question that matched ours in wording and date.
 
 The rules in `questions.csv` were written after these forecasts were logged and before any had resolved. Those for F21 to F29 follow the [plan](../docs/self-driving-labs.md#forecasts).

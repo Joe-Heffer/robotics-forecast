@@ -87,3 +87,6 @@ F58-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that an
 F58-supply,2026-12-29,model,Supply-only model,supply aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
 F58-causal,2026-12-29,model,Causal model,causal aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
 F59-baseline,2026-12-29,model,Trend line,baseline aebc212,"Share of runs that answer yes, kept between 0.01 and 0.99"
+F68,2026-12-29,person,Author of pull request 47,not recorded,Judgement. The pull request does not say whether an AI model was used
+F69,2026-12-29,person,Author of pull request 47,not recorded,Judgement. The pull request does not say whether an AI model was used
+F70,2026-12-29,person,Author of pull request 47,not recorded,Judgement. The pull request does not say whether an AI model was used

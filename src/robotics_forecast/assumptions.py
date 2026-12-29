@@ -63,6 +63,20 @@ RECORD_TYPES = {
 MEASURED_BY = {"vendor", "academic", "independent", "model_estimate"}
 YES_NO = {"yes", "no"}
 
+SDL_FIELDS = {"materials", "chemistry", "batteries", "biology", "general"}
+SDL_BOUNDS = {"exact", "lower", "upper", "not_reported"}
+SDL_VALIDATION_LEVELS = {"E0", "E1", "E2", "E3", "not_applicable", "not_reported"}
+SDL_HARDWARE_LEVELS = {"0", "1", "2", "3", "not_reported"}
+SDL_SOFTWARE_LEVELS = {"0", "1", "2", "3", "4", "5", "not_reported"}
+SDL_EVIDENCE_TYPES = {"peer_reviewed", "preprint", "company", "independent"}
+SDL_SECTORS = {
+    "pharma",
+    "batteries_materials",
+    "specialty_chemicals",
+    "national_labs",
+    "all",
+}
+
 DATASET_SCHEMAS: dict[str, dict[str, Any]] = {
     "labor_market.csv": {
         "columns": (
@@ -315,6 +329,101 @@ DATASET_SCHEMAS: dict[str, dict[str, Any]] = {
             "task_cluster": TASK_CLUSTERS,
             "measured_by": MEASURED_BY,
             "independently_verified": YES_NO,
+            "status": STATUSES,
+            "source_type": SOURCE_TYPES,
+        },
+    },
+    "sdl_observations.csv": {
+        "columns": (
+            "system",
+            "organisation",
+            "country",
+            "field",
+            "period",
+            "metric",
+            "value",
+            "unit",
+            "bound",
+            "validation_level",
+            "hardware_level",
+            "software_level",
+            "status",
+            "evidence_type",
+            "source_type",
+            "retrieved_on",
+            "note",
+            "source",
+        ),
+        "required": (
+            "system",
+            "organisation",
+            "country",
+            "field",
+            "period",
+            "metric",
+            "value",
+            "unit",
+            "bound",
+            "validation_level",
+            "hardware_level",
+            "software_level",
+            "status",
+            "evidence_type",
+            "source_type",
+            "retrieved_on",
+            "source",
+        ),
+        "numeric": ("value",),
+        "signed_numeric": (),
+        "not_reported_allowed": ("value",),
+        "bounds": (),
+        "key": ("system", "period", "metric", "validation_level"),
+        "enums": {
+            "field": SDL_FIELDS,
+            "bound": SDL_BOUNDS,
+            "validation_level": SDL_VALIDATION_LEVELS,
+            "hardware_level": SDL_HARDWARE_LEVELS,
+            "software_level": SDL_SOFTWARE_LEVELS,
+            "status": STATUSES,
+            "evidence_type": SDL_EVIDENCE_TYPES,
+            "source_type": SOURCE_TYPES,
+        },
+    },
+    "sdl_economics.csv": {
+        "columns": (
+            "metric",
+            "region",
+            "sector",
+            "value",
+            "low",
+            "high",
+            "unit",
+            "period",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "note",
+            "source",
+        ),
+        "required": (
+            "metric",
+            "region",
+            "sector",
+            "value",
+            "unit",
+            "period",
+            "status",
+            "source_type",
+            "retrieved_on",
+            "source",
+        ),
+        "numeric": ("value", "low", "high"),
+        "signed_numeric": (),
+        "bounds": (("value", "low", "high"),),
+        "key": ("metric", "region", "sector", "period"),
+        "enums": {
+            "region": REGIONS,
+            "sector": SDL_SECTORS,
             "status": STATUSES,
             "source_type": SOURCE_TYPES,
         },
@@ -649,6 +758,7 @@ def validate_dataset(
             )
         rows = list(reader)
     signed = set(schema["signed_numeric"])
+    not_reported_allowed = set(schema.get("not_reported_allowed", ()))
     seen: set[tuple] = set()
     for idx, row in enumerate(rows, start=1):
         prefix = f"{csv_path} row {idx}"
@@ -667,7 +777,7 @@ def validate_dataset(
         parsed: dict[str, float] = {}
         for col in schema["numeric"]:
             raw = (row.get(col) or "").strip()
-            if not raw:
+            if not raw or (col in not_reported_allowed and raw == "not_reported"):
                 continue
             try:
                 num = float(raw)
@@ -678,6 +788,12 @@ def validate_dataset(
             if col not in signed and num < 0:
                 raise ValueError(f"{prefix}: {col} must be >= 0")
             parsed[col] = num
+        if not_reported_allowed and (row["value"].strip() == "not_reported") != (
+            row["bound"] == "not_reported"
+        ):
+            raise ValueError(
+                f"{prefix}: value and bound must both be not_reported, or neither"
+            )
         for val_col, low_col, high_col in schema["bounds"]:
             low = parsed.get(low_col)
             val = parsed.get(val_col)

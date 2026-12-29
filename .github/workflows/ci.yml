@@ -74,6 +74,9 @@ jobs:
 
           run_bg "fast (validate, simulate, score, build-site)" run_fast
           run_bg "simulate --model causal" uv run --no-sync robotics-forecast simulate --model causal
+          run_bg "sdl" uv run --no-sync robotics-forecast sdl
+          run_bg "sdl --gate-test" uv run --no-sync robotics-forecast sdl --gate-test
+          run_bg "sdl --coupled" uv run --no-sync robotics-forecast sdl --coupled
           run_bg "compare" uv run --no-sync robotics-forecast compare
           run_bg "parity" uv run --no-sync robotics-forecast parity
           run_bg "fit" uv run --no-sync robotics-forecast fit
@@ -155,7 +158,7 @@ jobs:
           git show "$base_commit:assumptions.yaml" > "$tmp_base"
           # The base file can predate an input that the models now need, so a
           # failed comparison warns. The validate step checks the new file.
-          for model in baseline causal; do
+          for model in baseline causal sdl; do
             if uv run --no-sync robotics-forecast diff "$tmp_base" assumptions.yaml --model "$model" --format markdown > "$report"; then
               cat "$report" >> "$GITHUB_STEP_SUMMARY"
               echo >> "$GITHUB_STEP_SUMMARY"

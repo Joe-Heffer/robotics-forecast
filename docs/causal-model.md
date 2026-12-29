@@ -233,3 +233,26 @@ All are compared on the two [required outputs](#required-outputs). If the causal
 3. Implement unit economics, then supply, demand and capability. A first version is done.
 4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis. A first version is [done](backtest-results.md).
 5. Write scenarios and ask for outside criticism.
+
+## Version 2: Self-driving laboratories (autonomous science)
+
+Implemented in `src/robotics_forecast/sdl.py` under the `sdl:` section of `assumptions.yaml` (keeping V1 baseline and causal inputs unchanged). See [observations, metrics, gate results and forecasts](self-driving-labs.md).
+
+```mermaid
+flowchart LR
+    P[Plan: AI planner] --> S[Prepare: robots & sample prep]
+    S --> C[Characterise: analytical tools]
+    C --> U[Update: model & validation]
+    U --> P
+    R[Reagents & precursors] -. ceiling .-> S
+    Q[Reproducibility / survival rate] -. yield loss .-> E
+    G[Safety & regulation] -. ceiling .-> U
+    U --> E[Validated E1 exps/wk & ROI]
+    E --> A[Commercial & national-lab SDL cells]
+    A --> D[Cumulative battery & materials discoveries]
+    D -- "lab-to-fab delay (3-7 yrs)" --> H[V1 hardware boost: availability, life, speed, cost floor, MTBI ceiling]
+```
+
+Throughput per SDL cell is the lowest of six limits. Four are the stages `plan`, `prepare`, `characterise` and `update`, each multiplied by uptime (after unplanned interventions and planned restocking). The other two, `reagents` and `regulation`, come from outside the cell, so downtime does not lower them. Validated throughput is this figure multiplied by `survival_rate`. Reproducibility is therefore a loss of yield and is never reported as the binding limit. Physical execution scales faster than analysis, so the binding limit moves downstream and stops throughput from growing without bound.
+
+The optional `HardwareBoost` hook in `src/robotics_forecast/causal.py` lets `robotics-forecast sdl --coupled` and `robotics-forecast sdl --gate-test` measure how much lagged hardware breakthroughs in batteries, magnets and lightweight materials move V1 robotics deployment to 2035. When `hardware_boost` is omitted, V1 behaves identically to before.

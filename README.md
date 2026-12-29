@@ -20,6 +20,7 @@ uv run robotics-forecast fit        # check the causal model against 2026
 uv run robotics-forecast diff old.yaml assumptions.yaml --model causal   # effect of changed inputs
 uv run robotics-forecast backtest   # test the rival models on past series
 uv run robotics-forecast tournament # apply the decision rule and compare runs to 2035
+uv run robotics-forecast sdl        # V2 self-driving laboratories submodel (add --coupled or --gate-test)
 uv run robotics-forecast score      # score resolved predictions against models and outside forecasts
 uv run robotics-forecast propose    # what the models say about logged questions
 uv run robotics-forecast coverage   # questions by topic and horizon
@@ -41,7 +42,7 @@ The live website is published from `main` at [joe-heffer.github.io/robotics-fore
 | `backtests/` | Past series, published forecasts and what happened |
 | `forecasts/` | Append-only [prediction log](forecasts/README.md), question rules and resolutions |
 | `scenarios/` | Narratives drawn from simulation runs (empty for now) |
-| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md), [decision rule](docs/decision-rule.md), [backtest results](docs/backtest-results.md) |
+| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md), [self-driving labs (V2)](docs/self-driving-labs.md), [data sources](docs/empirical-data.md), [capability benchmarks](docs/capability-benchmarks.md), [decision rule](docs/decision-rule.md), [backtest results](docs/backtest-results.md) |
 
 ## Rules
 

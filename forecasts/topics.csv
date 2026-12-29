@@ -66,3 +66,6 @@ F64,policy
 F65,lab_cost
 F66,lab_output
 F67,lab_output
+F68,lab_adoption
+F69,lab_output
+F70,lab_adoption

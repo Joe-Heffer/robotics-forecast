@@ -20,6 +20,7 @@ from . import (
     history,
     reports,
     scoring,
+    sdl,
     site,
     translate,
 )
@@ -43,7 +44,9 @@ def validate(
         warnings_list = assumptions.validate(
             assumptions_path, observations_path, stale_days=stale_days
         )
-        causal.check(assumptions.load(assumptions_path))
+        register = assumptions.load(assumptions_path)
+        causal.check(register)
+        sdl.check(register)
         folder = Path(assumptions_path).parent / "backtests"
         if (folder / history.HISTORY).exists():
             history.load_forecasts(history.load(folder), folder)
@@ -336,6 +339,134 @@ def due(args: argparse.Namespace) -> None:
         raise SystemExit(1)
 
 
+def _print_sdl_comparison(title: str, comp: dict) -> None:
+    print(title)
+    print(f"{'metric':<24}{'base p50':>12}{'alt p50':>12}{'change':>10}{'KS':>8}")
+    for name, row in comp["metrics"].items():
+        print(
+            f"{name:<24}{_show(row['base_p50'], 12)}{_show(row['alt_p50'], 12)}"
+            f"{row['pct_change']:>+9.1f}%{row['ks_distance']:>8.3f}"
+        )
+    verdict = "material" if comp["material"] else "not material"
+    print(
+        f"\nMax KS distance: {comp['max_ks_distance']:.3f} "
+        f"(threshold {analysis.MATERIAL_DISTANCE:.2f}: {verdict})"
+    )
+
+
+def _print_sdl_table(result: sdl.SDLResult, domain: str) -> None:
+    domains = sdl.DOMAINS if domain == "all" else (domain,)
+    shares = sdl.binding_shares(result.binding)
+    print("Self-driving laboratories (V2 causal submodel)")
+    for dom in domains:
+        d = sdl.DOMAINS.index(dom)
+        print(f"\n=== Domain: {dom} ===")
+        for title, sample in (
+            ("Lab MTBI (operating hours)", result.lab_mtbi[:, :, d]),
+            (
+                "Unattended horizon H95 (operating hours)",
+                result.unattended_horizon[:, :, d],
+            ),
+            (
+                "Validated throughput (E1 exp/week/cell)",
+                result.validated_throughput[:, :, d],
+            ),
+            (
+                "Cost per validated experiment (2026 US$)",
+                result.cost_per_experiment[:, :, d],
+            ),
+            ("Loop time (hours)", result.loop_hours[:, :, d].sum(axis=-1)),
+            ("Leverage (E1 exp/week/FTE)", result.leverage[:, :, d]),
+        ):
+            print(f"\n{title}")
+            print("      " + "".join(f"{year:>9}" for year in sdl.YEARS))
+            for label, line in zip(
+                ("10%", "50%", "90%"), analysis.quantiles(sample), strict=True
+            ):
+                print(f"{label:>6}" + "".join(_show(x) for x in line))
+        print(f"\nBinding bottleneck share ({dom})")
+        print(" " * 16 + "".join(f"{year:>6}" for year in sdl.YEARS))
+        for b, name in enumerate(sdl.BOTTLENECKS):
+            print(f"{name:<16}" + "".join(f"{x:>6.0%}" for x in shares[:, d, b]))
+    print("\nInstalled commercial/national-lab SDL cells (median)")
+    print(f"{'sector':<22}" + "".join(f"{year:>7}" for year in sdl.YEARS))
+    med_cells = analysis.quantiles(result.installed_cells, at=(0.5,))[0]
+    for s, sec in enumerate(sdl.SECTORS):
+        print(
+            f"{sec:<22}"
+            + "".join(f"{med_cells[y, s]:>7.0f}" for y in range(len(sdl.YEARS)))
+        )
+
+
+def run_sdl(args: argparse.Namespace) -> None:
+    if args.no_feedback and not args.coupled:
+        raise ValueError("--no-feedback needs --coupled")
+    if args.domain != "all" and (args.coupled or args.gate_test):
+        raise ValueError("--domain applies only to the standalone SDL model")
+    register = assumptions.load(args.assumptions)
+    if args.gate_test:
+        payload = sdl.gate_test(register, n=args.samples)
+        if args.format == "json":
+            json.dump(payload, sys.stdout, indent=1)
+            print()
+            return
+        if args.format == "csv":
+            fields = ["metric", "base_p50", "alt_p50", "pct_change", "ks_distance"]
+            writer = csv.DictWriter(sys.stdout, fields, lineterminator="\n")
+            writer.writeheader()
+            for name, row in payload["metrics"].items():
+                writer.writerow({"metric": name, **row})
+            return
+        _print_sdl_comparison(
+            f"SDL Gate Test: best-case hardware shock from {payload['start_year']} "
+            "(vs V1 default)\n",
+            payload,
+        )
+        return
+    if args.coupled:
+        coupled = sdl.simulate_coupled(
+            register, feedback=not args.no_feedback, n=args.samples
+        )
+        if args.format == "json":
+            payload = {
+                "feedback_enabled": coupled.feedback_enabled,
+                "comparison": coupled.comparison,
+                "sdl": sdl.summary(coupled.sdl),
+            }
+            json.dump(payload, sys.stdout, indent=1)
+            print()
+            return
+        if args.format == "csv":
+            fields = ["metric", "base_p50", "alt_p50", "pct_change", "ks_distance"]
+            writer = csv.DictWriter(sys.stdout, fields, lineterminator="\n")
+            writer.writeheader()
+            for name, row in coupled.comparison["metrics"].items():
+                writer.writerow({"metric": name, **row})
+            return
+        mode = "ON" if coupled.feedback_enabled else "OFF"
+        _print_sdl_comparison(
+            f"Coupled V1+V2 simulation (recursive SDL feedback: {mode})\n",
+            coupled.comparison,
+        )
+        return
+    result = sdl.simulate(register, n=args.samples)
+    if args.format == "table":
+        _print_sdl_table(result, args.domain)
+        return
+    rows = sdl.summary(result)
+    if args.domain != "all":
+        rows = [row for row in rows if row["domain"] == args.domain]
+    if args.format == "json":
+        json.dump(rows, sys.stdout, indent=1)
+        print()
+        return
+    names = ["metric", "year", "domain", "sector", "bottleneck", "unit"]
+    names += ["p10", "p50", "p90", "share"]
+    writer = csv.DictWriter(sys.stdout, names, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+
+
 def _positive(text: str) -> int:
     value = int(text)
     if value <= 0:
@@ -516,6 +647,38 @@ def main(argv: list[str] | None = None) -> None:
         help="Override causal sample count when building the site",
     )
 
+    sdl_parser = subparsers.add_parser(
+        "sdl",
+        help="Run the V2 SDL submodel, gate test, or coupled V1+V2 run",
+    )
+    sdl_parser.add_argument("--assumptions", default="assumptions.yaml")
+    sdl_parser.add_argument("--samples", type=_positive, help="Number of runs")
+    sdl_parser.add_argument(
+        "--domain",
+        choices=("all", *sdl.DOMAINS),
+        default="all",
+        help="Filter standalone SDL output to one domain",
+    )
+    sdl_mode = sdl_parser.add_mutually_exclusive_group()
+    sdl_mode.add_argument(
+        "--coupled",
+        action="store_true",
+        help="Run coupled V1+V2 simulation comparing recursive feedback on vs off",
+    )
+    sdl_parser.add_argument(
+        "--no-feedback",
+        action="store_true",
+        help="Disable recursive hardware feedback when running --coupled",
+    )
+    sdl_mode.add_argument(
+        "--gate-test",
+        action="store_true",
+        help="Run the Issue #6 best-case hardware shock gate test on V1",
+    )
+    sdl_parser.add_argument(
+        "--format", choices=("table", "json", "csv"), default="table"
+    )
+
     args = parser.parse_args(argv)
     if args.command == "simulate":
         if args.model == "causal":
@@ -555,6 +718,11 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "tournament":
         register = assumptions.load(args.assumptions)
         print(reports.tournament(register, args.data, args.samples, args.format))
+    elif args.command == "sdl":
+        try:
+            run_sdl(args)
+        except ValueError as error:
+            parser.error(str(error))
     elif args.command == "check-log":
         if args.since and not args.base:
             log_parser.error("--since needs --base")
