@@ -8,12 +8,29 @@ import yaml
 STATUSES = {"measured", "estimated", "guess"}
 
 
+REQUIRED_GROUPS = ("humanoid", "industrial")
+
+
 def load(path: Path | str = "assumptions.yaml") -> dict[str, Any]:
     """Read the register, checking that each input is labelled and explained."""
     register = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
-    for group in ("humanoid", "industrial"):
-        for name, entry in register[group].items():
+    if not isinstance(register, dict):
+        raise ValueError("assumptions register must be a mapping")
+    samples = register.get("samples")
+    if isinstance(samples, bool) or not isinstance(samples, int) or samples <= 0:
+        raise ValueError("samples must be a positive integer")
+    for group in REQUIRED_GROUPS:
+        if not isinstance(register.get(group), dict):
+            raise ValueError(f"{group}: group is missing or not a mapping")
+    for group, section in register.items():
+        if not isinstance(section, dict):
+            continue
+        for name, entry in section.items():
             label = f"{group}.{name}"
+            if not isinstance(entry, dict):
+                raise ValueError(f"{label}: entry must be a mapping")
+            if "value" not in entry or entry["value"] is None:
+                raise ValueError(f"{label}: value is missing")
             if entry.get("status") not in STATUSES:
                 raise ValueError(f"{label}: status must be one of {sorted(STATUSES)}")
             if not entry.get("rationale"):

@@ -56,7 +56,7 @@ If the causal model cannot beat the trend line in backtests, use the trend line.
 ## Roadmap
 
 1. Agree this diagram and the definitions.
-2. Source the dataset, including 2023 IFR installations and component supply.
+2. Source the dataset, including component supply, regional figures and wages.
 3. Implement unit economics, then supply, demand and capability.
 4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis.
 5. Write scenarios and ask for outside criticism.
