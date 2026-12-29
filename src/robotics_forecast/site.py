@@ -203,9 +203,8 @@ def _backtest(rows):
 
 def _assumptions(register):
     rows = []
-    for group, section in register.items():
-        if not isinstance(section, dict):
-            continue
+    for group in assumptions.REQUIRED_GROUPS:
+        section = register[group]
         for name, entry in section.items():
             value = entry["value"]
             if isinstance(value, dict):
@@ -363,10 +362,11 @@ is append-only.</p>
 <section id="method"><h2>Method and next steps</h2>
 <p>The baseline extends a trend with random variation and, for humanoids, one
 possible slump. It exists so that a causal model has something to beat.</p>
-<p>The planned model links capability, cost per useful hour, demand, supply,
+<p>A causal model links capability, cost per useful hour, demand, supply,
 capital and policy. More robots in use would improve capability and lower cost,
-which would raise demand. See the
-<a href="{REPO}/blob/main/docs/causal-model.md">draft design</a>.</p>
+which would raise demand. It is a first version, resting mostly on guesses,
+and does not supply the forecasts on this page. See the
+<a href="{REPO}/blob/main/docs/causal-model.md">design</a>.</p>
 </section>
 </main>
 <footer><p>Latest prediction: {updated}. <a href="{REPO}">Source code and data</a>.

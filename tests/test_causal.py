@@ -1,0 +1,243 @@
+import csv
+import io
+import json
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from robotics_forecast import analysis, assumptions, causal, cli
+from robotics_forecast.causal import Loops, simulate
+
+ROOT = Path(__file__).parent.parent
+REGISTER = ROOT / "assumptions.yaml"
+N = 1500
+
+
+@pytest.fixture(scope="module")
+def register():
+    return assumptions.load(REGISTER)
+
+
+@pytest.fixture(scope="module")
+def default(register):
+    return simulate(register, n=N)
+
+
+def economics(**changes):
+    base = dict(
+        wage=40.0, price=50000.0, integration=20000.0, hours=80.0, availability=0.9,
+        mtbi=20.0, minutes=8.0, response=5.0, half_mtbi=1.0, speed=0.6, good=0.97,
+        life=5.0, rate=0.1, maintenance=0.1, energy=0.07, supervisor_factor=1.3,
+    )  # fmt: skip
+    return causal.unit_economics(**(base | changes))
+
+
+def test_unit_cost_matches_hand_calculation():
+    got = economics(
+        mtbi=1e12, minutes=0, response=0, good=1.0, energy=0.0, maintenance=0.0,
+        availability=1.0, speed=1.0, life=1.0, rate=1e-9,
+    )  # fmt: skip
+    assert got["cost"] == pytest.approx(70000 / 52 / 80, rel=1e-4)
+    assert got["payback"] == pytest.approx(70000 / (80 * 40 * 52 / 12), rel=1e-4)
+
+
+@pytest.mark.parametrize(
+    ("name", "values"),
+    [
+        ("price", [2e4, 5e4, 9e4]),
+        ("integration", [0, 2e4, 9e4]),
+        ("minutes", [1, 8, 30]),
+        ("supervisor_factor", [1, 1.5, 3]),
+        ("mtbi", [500, 20, 1]),
+        ("speed", [1.2, 0.8, 0.4]),
+    ],
+)
+def test_cost_and_payback_rise_with_each_burden(name, values):
+    results = [economics(**{name: v}) for v in values]
+    for key in ("cost", "payback"):
+        series = [float(r[key]) for r in results]
+        assert series == sorted(series) and series[0] < series[-1]
+
+
+def test_higher_wage_shortens_payback():
+    assert economics(wage=50.0)["payback"] < economics(wage=30.0)["payback"]
+    assert np.isinf(economics(wage=1.0)["payback"])
+
+
+def test_target_shares_never_exceed_the_work():
+    rng = np.random.default_rng(0)
+    shape = (200, 3, 3, 4)
+    shares = causal.target_shares(
+        rng.uniform(1, 100, shape), rng.uniform(1, 100, shape),
+        rng.uniform(0, 1, shape), 24.0, 0.5, 2.0,
+    )  # fmt: skip
+    assert (shares >= 0).all() and (shares.sum(axis=2) <= 1 + 1e-9).all()
+    never = np.full(shape, np.inf)
+    assert (causal.target_shares(never, shares + 1, shares, 24, 0.5, 2) == 0).all()
+
+
+def test_assembly_respects_capacity_and_passes_on_orders():
+    orders = np.array([[10.0, 10.0]])
+    sourcing = np.array([[[0.5, 0.5], [0.5, 0.5]]])
+    made, _ = causal.assemble(orders, sourcing, np.array([[4.0, 100.0]]))
+    np.testing.assert_allclose(made.sum(axis=1), [[4, 16]])
+    made, _ = causal.assemble(orders, sourcing, np.array([[4.0, 5.0]]))
+    np.testing.assert_allclose(made.sum(axis=1), [[4, 5]])
+
+
+def test_outputs_are_reproducible_and_finite(register, default):
+    again = simulate(register, n=N)
+    np.testing.assert_array_equal(default.humanoid_shipments, again.humanoid_shipments)
+    for name in ("humanoid_shipments", "v1_units", "paid_hours", "mtbi", "cost"):
+        values = getattr(default, name)
+        assert np.isfinite(values).all() and (values >= 0).all(), name
+
+
+def test_large_2026_deliveries_stay_finite(register):
+    r = simulate(register, n=50, overrides={"mobile_manipulators_2026": 40})
+    assert np.isfinite(r.production_cost).all() and np.isfinite(r.cost).all()
+
+
+def test_accounting(default):
+    r = default
+    assert (r.task_share.sum(axis=3) <= 1 + 1e-5).all()
+    v1 = r.v1_units[..., 0].sum(axis=2)
+    assert (v1 <= r.humanoid_shipments * (1 + 1e-5)).all()
+    assert (r.v1_units <= r.v1_demand * (1 + 1e-5)).all()
+    np.testing.assert_allclose(
+        r.humanoid_shipments[:, 0], r.inputs["shipments_2026"], rtol=1e-5
+    )
+    # Shipments fit within the shared component ceilings.
+    for i, name in enumerate(causal.COMPONENTS):
+        use = r.inputs[f"component_intensity.humanoid.{name}"]
+        used = r.humanoid_shipments[:, 1:] * use
+        assert (used <= r.component_ceiling[:, 1:, i] * (1 + 1e-4)).all()
+
+
+def test_no_v1_demand_when_robots_can_do_nothing(register):
+    none = dict.fromkeys(causal.TASKS, 0)
+    r = simulate(
+        register, n=N,
+        overrides={
+            "feasible_share": dict.fromkeys(causal.TYPES, none), "paid_share_2026": 0,
+            "prior_stock_ratio": 0,
+        },
+    )  # fmt: skip
+    # Only unpaid trials are left, with no robots from before 2026.
+    assert (r.paid_hours == 0).all()
+
+
+def test_unlimited_supply_means_demand_binds(register):
+    r = simulate(register, Loops(supply_limits=False), N)
+    assert (r.binding == 0).all() and (r.binding_world == 0).all()
+    np.testing.assert_allclose(r.v1_units, r.v1_demand, rtol=1e-5)
+
+
+def test_scarce_component_is_named(register):
+    scarce = {"reducers": 1e6, "roller_screws": 1e6, "hands": 5}
+    r = simulate(register, n=N, overrides={"component_capacity_2026": scarce})
+    assert (r.binding_world[:, 1] == causal.LIMITS.index("hands")).all()
+
+
+def test_loops_switch_off(register, default):
+    flat = simulate(register, Loops(cost=False), N).production_cost
+    np.testing.assert_allclose(flat, flat[:, :1].repeat(10, axis=1))
+    assert (np.diff(default.production_cost, axis=1) <= 0).all()
+
+    no_data = simulate(register, Loops(data=False), N)
+    assert (no_data.mtbi[:, 1] <= default.mtbi[:, 1] * 1.0001).all()
+    assert no_data.mtbi[:, -1].mean() < default.mtbi[:, -1].mean()
+
+    frozen = simulate(register, causal.SUPPLY_ONLY, N)
+    np.testing.assert_allclose(frozen.mtbi[:, -1], frozen.mtbi[:, 0], rtol=1e-5)
+    assert (frozen.funding == 1).all()
+
+    moved = simulate(register, Loops(capital="loop"), N).funding
+    assert moved.min() < 1 < moved.max()
+    with pytest.raises(ValueError):
+        Loops(capital="maybe")
+
+
+def test_mtbi_stops_at_a_low_ceiling(register):
+    r = simulate(register, n=N, overrides={"mtbi_ceiling": 30, "mtbi_2026": 2})
+    top = r.mtbi[:, -1, 0, 0]
+    assert (top <= 30 * 1.1).all() and np.median(top) > 20
+
+
+def test_policies_act_in_the_expected_direction(register, default):
+    us = causal.REGIONS.index("us")
+    dear = simulate(register, n=N, overrides=causal.regime(register, "high-tariffs"))
+    assert (dear.cost[:, -1, us, 0] >= default.cost[:, -1, us, 0] * 0.97).all()
+    assert dear.cost[:, -1, us, 0].mean() > default.cost[:, -1, us, 0].mean()
+    slow = simulate(
+        register, n=N, overrides=causal.regime(register, "slow-certification")
+    )
+    hours = [r.paid_hours[:, 4, us, 0].mean() for r in (slow, default)]
+    assert hours[0] < hours[1]
+    for name in register["policy_regimes"]:
+        causal.draw(register, 2, causal.regime(register, name))
+    with pytest.raises(ValueError, match="unknown policy"):
+        causal.regime(register, "nonsense")
+    with pytest.raises(ValueError, match="unknown causal"):
+        causal.draw(register, 2, {"nonsense": 1})
+
+
+def test_changing_one_input_leaves_other_draws_alone(register):
+    a, b = causal.draw(register, 50), causal.draw(register, 50, {"mtbi_2026": 1})
+    np.testing.assert_array_equal(a["service_life"], b["service_life"])
+
+
+def test_quantiles_allow_infinite_values():
+    got = analysis.quantiles(np.array([1.0, 2.0, np.inf, np.inf, 3.0]))
+    assert got.tolist() == [1.0, 3.0, np.inf]
+
+
+def test_distance():
+    x = np.arange(100.0)
+    assert analysis.distance(x, x) == 0
+    assert analysis.distance(x, x + 1000) == 1
+
+
+def test_sensitivity_finds_the_driver(register, default):
+    rows = {r["input"]: r for r in analysis.sensitivity(register, default)}
+    assert rows["mtbi_annual_growth"]["mtbi_2035"] > 0.4
+    assert "wage.us" not in rows  # fixed inputs have no rank
+
+
+def test_fit_drops_runs_with_too_much_demand_in_2026(register):
+    keen = {"mtbi_2026": {"p10": 2, "p90": 100}, "adoption_external": 0.3}
+    prior = simulate(register, n=N, overrides=keen)
+    fitted = analysis.fit(register, prior)
+    assert fitted.effective_runs < N
+    after = fitted.result.economic_demand_2026.mean()
+    assert after < prior.economic_demand_2026.mean()
+
+
+def test_cli_formats(capsys):
+    base = ["simulate", "--model", "causal", "--assumptions", str(REGISTER)]
+    base += ["--samples", "200"]
+    cli.main(base)
+    out = capsys.readouterr().out
+    assert "Humanoid shipments" in out and "What limits" in out
+
+    cli.main([*base, "--format", "json", "--off", "data", "cost"])
+    rows = json.loads(capsys.readouterr().out)
+    metrics = {r["metric"] for r in rows}
+    assert {"mtbi", "h95", "payback", "component_ceiling", "binding_limit"} <= metrics
+    assert {r["year"] for r in rows} == set(range(2026, 2036))
+
+    cli.main([*base, "--format", "csv", "--supply-only", "--fit"])
+    table = list(csv.DictReader(io.StringIO(capsys.readouterr().out)))
+    assert len(table) == len(rows)
+
+    with pytest.raises(SystemExit):
+        cli.main([*base, "--policy", "nonsense"])
+    with pytest.raises(SystemExit):
+        cli.main(["simulate", "--supply-only"])
+
+
+@pytest.mark.parametrize("command", ["compare", "sensitivity", "fit"])
+def test_cli_reports(capsys, command):
+    cli.main([command, "--assumptions", str(REGISTER), "--samples", "200"])
+    assert len(capsys.readouterr().out.splitlines()) > 10

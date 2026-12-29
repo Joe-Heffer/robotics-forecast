@@ -11,6 +11,10 @@ The aim is a causal model, with uncertainty, of the forces that set the pace of 
 ```sh
 uv sync
 uv run robotics-forecast simulate   # baseline quantiles
+uv run robotics-forecast simulate --model causal   # causal model (add --help for options)
+uv run robotics-forecast compare    # switch loops and policies one at a time
+uv run robotics-forecast sensitivity   # rank the uncertain inputs
+uv run robotics-forecast fit        # check the causal model against 2026
 uv run robotics-forecast backtest   # errors in past published forecasts
 uv run robotics-forecast score      # Brier scores for resolved predictions
 uv run pytest
@@ -26,7 +30,7 @@ uv run pytest
 | `backtests/` | Past published forecasts and what happened |
 | `forecasts/` | Append-only prediction log and resolutions |
 | `scenarios/` | Narratives drawn from simulation runs (empty for now) |
-| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md) |
+| `docs/` | [Vision and method](docs/README.md), [causal diagram and roadmap](docs/causal-model.md), [causal model results](docs/causal-results.md) |
 
 ## Rules
 

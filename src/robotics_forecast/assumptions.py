@@ -16,9 +16,10 @@ def load(path: Path | str = "assumptions.yaml") -> dict[str, Any]:
     register = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     if not isinstance(register, dict):
         raise ValueError("assumptions register must be a mapping")
-    samples = register.get("samples")
-    if isinstance(samples, bool) or not isinstance(samples, int) or samples <= 0:
-        raise ValueError("samples must be a positive integer")
+    for name in ("samples", "causal_samples"):
+        samples = register.get(name)
+        if isinstance(samples, bool) or not isinstance(samples, int) or samples <= 0:
+            raise ValueError(f"{name} must be a positive integer")
     for group in REQUIRED_GROUPS:
         if not isinstance(register.get(group), dict):
             raise ValueError(f"{group}: group is missing or not a mapping")
