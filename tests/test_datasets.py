@@ -15,6 +15,8 @@ def test_all_empirical_datasets_validate():
         "component_bom.csv",
         "supply_chain_capacity.csv",
         "capability_benchmarks.csv",
+        "sdl_observations.csv",
+        "sdl_economics.csv",
     }
     for name, rows in datasets.items():
         assert len(rows) > 0, f"{name} is empty"
@@ -273,3 +275,76 @@ def test_validate_dataset_rejects_unknown_schema(tmp_path):
     bad.write_text("a\n1\n", encoding="utf-8")
     with pytest.raises(ValueError, match="unknown dataset schema"):
         assumptions.validate_dataset(bad)
+
+
+def test_sdl_datasets_coverage():
+    obs = assumptions.validate_dataset(ROOT / "data" / "sdl_observations.csv")
+    fields = {r["field"] for r in obs}
+    assert {"materials", "chemistry", "batteries", "biology", "general"} <= fields
+    countries = {r["country"] for r in obs}
+    assert {"UK", "US", "China", "Canada"} <= countries
+    assert any(r["value"] == "not_reported" for r in obs)
+    assert any(
+        r["system"] == "A-Lab"
+        and r["period"] == "2026-01"
+        and r["metric"] == "survival_rate"
+        for r in obs
+    )
+    assert all(r["hardware_level"] in assumptions.SDL_HARDWARE_LEVELS for r in obs)
+    assert all(r["software_level"] in assumptions.SDL_SOFTWARE_LEVELS for r in obs)
+
+    econ = assumptions.validate_dataset(ROOT / "data" / "sdl_economics.csv")
+    metrics = {r["metric"] for r in econ}
+    assert {
+        "chemist_median_annual_wage",
+        "materials_scientist_median_annual_wage",
+        "researcher_fully_loaded_hourly_cost",
+        "sdl_cell_capex_usd",
+        "reagent_cost_per_experiment",
+    } <= metrics
+    sectors = {r["sector"] for r in econ}
+    assert {
+        "pharma",
+        "batteries_materials",
+        "specialty_chemicals",
+        "national_labs",
+        "all",
+    } <= sectors
+
+
+@pytest.mark.parametrize(
+    ("schema_name", "bad_csv", "match"),
+    [
+        (
+            "sdl_observations.csv",
+            "system,organisation,country,field,period,metric,value,unit,bound,validation_level,hardware_level,software_level,status,evidence_type,source_type,retrieved_on,note,source\n"
+            "s,o,US,astronomy,2026,lab_mtbi_hours,8,hours,lower,E1,2,3,estimated,preprint,primary,2026-12-29,,https://example.com\n",
+            "field",
+        ),
+        (
+            "sdl_observations.csv",
+            "system,organisation,country,field,period,metric,value,unit,bound,validation_level,hardware_level,software_level,status,evidence_type,source_type,retrieved_on,note,source\n"
+            "s,o,US,chemistry,2026,lab_mtbi_hours,unknown,hours,not_reported,not_reported,2,3,measured,peer_reviewed,primary,2026-12-29,,https://example.com\n",
+            "value must be numeric",
+        ),
+        (
+            "sdl_observations.csv",
+            "system,organisation,country,field,period,metric,value,unit,bound,validation_level,hardware_level,software_level,status,evidence_type,source_type,retrieved_on,note,source\n"
+            "s,o,US,chemistry,2026,lab_mtbi_hours,8,hours,lower,E9,2,3,measured,peer_reviewed,primary,2026-12-29,,https://example.com\n",
+            "validation_level",
+        ),
+        (
+            "sdl_economics.csv",
+            "metric,region,sector,value,low,high,unit,period,status,source_type,retrieved_on,note,source\n"
+            "m,us,mining,10,5,15,US$/hr,2026,guess,secondary,2026-12-29,,https://example.com\n",
+            "sector",
+        ),
+    ],
+)
+def test_validate_sdl_dataset_rejects_invalid_rows(
+    tmp_path, schema_name, bad_csv, match
+):
+    bad = tmp_path / schema_name
+    bad.write_text(bad_csv, encoding="utf-8")
+    with pytest.raises(ValueError, match=match):
+        assumptions.validate_dataset(bad, schema_name)

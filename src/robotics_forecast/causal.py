@@ -238,6 +238,17 @@ def _expand(capacity, load, before, limit, funding, headroom, trend_cap, lead):
     return capacity * (1 + np.clip(wanted, 0, limit * funding))
 
 
+@dataclass(frozen=True)
+class HardwareBoost:
+    """Optional (run, year) multipliers applied to V1 hardware parameters."""
+
+    availability_mult: np.ndarray | None = None
+    cost_floor_mult: np.ndarray | None = None
+    speed_limit_mult: np.ndarray | None = None
+    mtbi_ceiling_mult: np.ndarray | None = None
+    service_life_mult: np.ndarray | None = None
+
+
 @dataclass
 class Result:
     """Simulated outputs. The second axis of every array is the year."""
@@ -268,6 +279,7 @@ def simulate(
     n: int | None = None,
     overrides: dict[str, Any] | None = None,
     inputs: dict[str, Any] | None = None,
+    hardware_boost: HardwareBoost | None = None,
 ) -> Result:
     """Run the model. Pass `inputs` to reuse draws, for example after fitting."""
     loops = loops or Loops()
@@ -396,7 +408,10 @@ def simulate(
         if loops.data and y:
             gain += one(p["data_exponent"]) * np.log(data_hours / data_start)
         raw = raw_mtbi_2026 * np.exp(_wide(gain))
-        ceiling = np.maximum(_wide(p["mtbi_ceiling"]), raw_mtbi_2026)
+        base_ceiling = _wide(p["mtbi_ceiling"])
+        if hardware_boost is not None and hardware_boost.mtbi_ceiling_mult is not None:
+            base_ceiling = base_ceiling * _wide(hardware_boost.mtbi_ceiling_mult[:, y])
+        ceiling = np.maximum(base_ceiling, raw_mtbi_2026)
         # Slows smoothly towards the ceiling and equals the 2026 value at the start.
         mobile_mtbi = 1 / (1 / raw + 1 / ceiling - np.exp(-_wide(gain)) / ceiling)
         mtbi = np.empty((n, 1, nt, nk))
@@ -407,13 +422,23 @@ def simulate(
         else:
             gap = 1.0
         top, start = _wide(p["relative_speed_limit"]), _wide(p["relative_speed_2026"])
+        if hardware_boost is not None and hardware_boost.speed_limit_mult is not None:
+            top = top * _wide(hardware_boost.speed_limit_mult[:, y])
         speed = by_type(top - (top - start) * gap, p["fixed_arm_speed"])
 
         # Production cost and landed price
         if loops.cost:
             midyear = cumulative + total / 2 if y else reference
             volume = (midyear / reference) ** -learning
-            unit_cost = unit_cost_2026 * (floor + (1 - floor) * volume)
+            yr_floor = floor
+            if (
+                hardware_boost is not None
+                and hardware_boost.cost_floor_mult is not None
+            ):
+                yr_floor = np.clip(
+                    floor * hardware_boost.cost_floor_mult[:, y, None], 0.05, 0.9
+                )
+            unit_cost = unit_cost_2026 * (yr_floor + (1 - yr_floor) * volume)
         else:
             unit_cost = unit_cost_2026
         duty = np.broadcast_to(tariff, (n, nr + 1, nr)).copy()
@@ -436,19 +461,30 @@ def simulate(
 
         # Cost per useful hour and payback
         wage = wage_2026 * (1 + wage_growth) ** y
+        yr_avail = p["availability"]
+        if hardware_boost is not None and hardware_boost.availability_mult is not None:
+            yr_avail = np.clip(
+                yr_avail * _wide(hardware_boost.availability_mult[:, y]), 0.05, 0.98
+            )
+        yr_life = life
+        if hardware_boost is not None and hardware_boost.service_life_mult is not None:
+            yr_life = life.copy()
+            yr_life[:, :, :2] = yr_life[:, :, :2] * _wide(
+                hardware_boost.service_life_mult[:, y]
+            )
         economics = unit_economics(
             wage=wage,
             price=price,
             integration=integration,
             hours=_wide(p["scheduled_hours"]),
-            availability=p["availability"],
+            availability=yr_avail,
             mtbi=mtbi,
             minutes=_wide(p["intervention_minutes"]),
             response=p["response_minutes"],
             half_mtbi=_wide(p["monitoring_half_mtbi"]),
             speed=speed,
             good=p["good_output_share"],
-            life=life,
+            life=yr_life,
             rate=p["discount_rate"],
             maintenance=p["maintenance_share"],
             energy=p["energy_cost"],
@@ -476,7 +512,7 @@ def simulate(
         pace = np.minimum(
             1, _wide(p["adoption_external"]) + _wide(p["adoption_imitation"]) * done
         )
-        retired = stock / life
+        retired = stock / yr_life
         demand = pace * np.maximum(0, target - stock) + np.minimum(
             retired, np.maximum(0, target - stock + retired)
         )
@@ -584,7 +620,7 @@ def simulate(
         trial_units[:, :, :2] *= ratio[..., None]
         # Robots beyond the target retire without being replaced.
         stock_end = stock - retired + delivered
-        trial_stock = trial_stock * (1 - 1 / life) + trial_units
+        trial_stock = trial_stock * (1 - 1 / yr_life) + trial_units
 
         # Robots work half of the year in which they arrive or retire.
         working = (stock + stock_end) / 2

@@ -233,3 +233,26 @@ All are compared on the two [required outputs](#required-outputs). If the causal
 3. Implement unit economics, then supply, demand and capability. A first version is done.
 4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis. A first version is [done](backtest-results.md).
 5. Write scenarios and ask for outside criticism.
+
+## Version 2: Self-driving laboratories (autonomous science)
+
+Implemented in `src/robotics_forecast/sdl.py` under the `sdl:` section of `assumptions.yaml` (keeping V1 baseline and causal inputs unchanged). See [observations, metrics, gate results and forecasts](self-driving-labs.md).
+
+```mermaid
+flowchart LR
+    P[Plan: AI planner] --> S[Prepare: robots & sample prep]
+    S --> C[Characterise: analytical tools]
+    C --> U[Update: model & validation]
+    U --> P
+    R[Reagents & precursors] -. ceiling .-> S
+    Q[Reproducibility / survival rate] -. ceiling .-> U
+    G[Safety & regulation] -. ceiling .-> U
+    U --> E[Validated E1 exps/wk & ROI]
+    E --> A[Commercial & national-lab SDL cells]
+    A --> D[Cumulative battery & materials discoveries]
+    D -- "lab-to-fab delay (3-7 yrs)" --> H[V1 hardware boost: availability, life, speed, cost floor, MTBI ceiling]
+```
+
+Throughput per SDL cell is set by the slowest stage among `plan`, `prepare`, `characterise`, `update`, `reagents` and `regulation`, multiplied by uptime (after unplanned interventions and planned restocking touches) and E1 `survival_rate`. As physical execution scales faster than analytical turnaround, reagents and validation, the binding constraint migrates downstream—preventing unrealistic infinite-acceleration curves.
+
+The optional `HardwareBoost` hook in `src/robotics_forecast/causal.py` lets `robotics-forecast sdl --coupled` and `robotics-forecast sdl --gate-test` measure how much lagged hardware breakthroughs in batteries, magnets and lightweight materials move V1 robotics deployment to 2035. When `hardware_boost` is omitted, V1 behaves identically to before.

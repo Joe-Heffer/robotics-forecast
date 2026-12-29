@@ -1,6 +1,6 @@
-# Plan: observations, metrics and forecasts for self-driving laboratories
+# Observations, metrics, model and forecasts for self-driving laboratories
 
-Status: proposal, 29 December 2026. Nine of the forecasts are logged as F21 to F29. Nothing has been added to `data/`.
+Status: V2 implemented (issue #6), 29 December 2026. Anchor datasets are in [`data/sdl_observations.csv`](../data/sdl_observations.csv) and [`data/sdl_economics.csv`](../data/sdl_economics.csv), the causal submodel is in `src/robotics_forecast/sdl.py` (with optional `HardwareBoost` coupling into `causal.py`), and 15 operational forecasts are logged as F21 to F35 in [`forecasts/predictions.csv`](../forecasts/predictions.csv).
 
 This plan covers issues [#22](https://github.com/Joe-Heffer/robotics-forecast/issues/22) (dataset), [#24](https://github.com/Joe-Heffer/robotics-forecast/issues/24) (forecasts) and the laboratory part of [#33](https://github.com/Joe-Heffer/robotics-forecast/issues/33) (near-term questions). The full dataset and any laboratory model stay deferred until the V1 decision in [#32](https://github.com/Joe-Heffer/robotics-forecast/issues/32). Forecasts and a small set of anchor observations can go ahead now, because they need no model and forecasts only become useful once time has passed.
 
@@ -155,13 +155,65 @@ S05, S06, S07 and S08 can only be settled as “no” by a search. Fix the searc
 
 ## Order of work
 
-| Step | Work | When |
+| Step | Work | Status |
 |---|---|---|
-| 1 | Agree the definitions above, then update the vision document | Now |
-| 2 | Fix a search method, then log S05, S07 and S08. The other nine are logged. | Next, under #33 |
-| 3 | Enter the checked anchors, with the new file and a test for its columns | Now, if a small exception to the #22 deferral is acceptable |
-| 4 | Extend to about 15 systems and sample 50 recent papers for the reporting share | After #32 |
-| 5 | Calculate which of the four stages sets throughput (#23) | After step 4 |
-| 6 | Add model-based forecasts of the three North Star metrics | Only if step 4 finds enough data |
+| 1 | Agree the definitions above, then update the vision document | Proposed |
+| 2 | Fix a search method (PubMed, arXiv, ChemRxiv), then log S05 (F30), S07 (F31), S08 (F32) and V2 outcome questions F33–F35 | Done (`forecasts/predictions.csv`) |
+| 3 | Enter the checked anchors plus Clio, AI-Chemist, Ada and Volk & Abolhasani in `data/sdl_observations.csv` and `data/sdl_economics.csv` with schema tests | Done (`tests/test_datasets.py`) |
+| 4 | Extend to ~15+ systems and sample 50 recent papers for the reporting share | Open |
+| 5 | Implement the four-stage closed-loop shifting-bottleneck SDL submodel (#23) | Done (`src/robotics_forecast/sdl.py`) |
+| 6 | Run the V1 best-case gate test and coupled recursive feedback loop (#24) | Done (results below) |
 
 The prediction log cannot be edited after merging. It has no column for the resolution source. Until [#21](https://github.com/Joe-Heffer/robotics-forecast/issues/21) adds one, name the source in the `question` text and start `reason` with “Judgement”.
+
+## Additional logged forecasts (F30–F35)
+
+Logged on 29 December 2026 in [`forecasts/predictions.csv`](../forecasts/predictions.csv):
+
+| ID | Question | Probability | Resolves by | Scope / note |
+|---|---|---|---|---|
+| F30 (S05) | Paper/preprint posted in 2027 reports closed-loop physical campaign >=168h with no human touch incl. restocking | 0.15 | 2028-03-31 | Fixed search: PubMed, arXiv, ChemRxiv |
+| F31 (S07) | Paper posted 2027–2028 reports unplanned intervention count and operating hours for >=1,000h SDL run | 0.30 | 2029-03-31 | Fixed search: PubMed, arXiv, ChemRxiv |
+| F32 (S08) | Paper posted 2027–2028 reports SDL cost per validated experiment split into labour, equipment, consumables | 0.55 | 2029-03-31 | Fixed search: PubMed, arXiv, ChemRxiv |
+| F33 | Battery/EV maker states SDL-discovered/optimised electrolyte or cathode entered commercial cell production by 2030-12-31 | 0.25 | 2031-03-31 | Tests lab-to-fab battery delay |
+| F34 | Physical chemistry/materials SDL reports >=500 validated E1 exp/week/FTE (incl. support staff) by 2029-12-31 | 0.35 | 2030-03-31 | Tests leverage North Star metric |
+| F35 | Robotics maker states shipping commercial V1 humanoid/mobile manipulator uses an SDL-identified material by 2032-12-31 | 0.20 | 2033-03-31 | Tests recursive SDL→robotics loop |
+
+## V2 causal submodel results (`20,000` runs)
+
+Generated with `uv run robotics-forecast sdl --samples 20000`, `uv run robotics-forecast sdl --gate-test --samples 20000`, and `uv run robotics-forecast sdl --coupled --samples 20000`. All V2 inputs are labelled in the `sdl:` section of `assumptions.yaml` and are mostly `guess` priors where no empirical baseline exists.
+
+### Median North Star triad (2026 → 2035)
+
+| Domain | `Lab MTBI` (hr) | `H95` (hr) | Validated throughput (E1 exp/wk/cell) | Cost per E1 exp (2026 US$) | Leverage (E1 exp/wk/FTE) | Binding bottleneck shift |
+|---|---|---|---|---|---|---|
+| `materials` | 9.7 → 111 | 0.5 → 5.7 | 54 → 193 | $261 → $65 | 19 → 173 | `prepare` (100% in 2026) → `characterise` (97% in 2035) |
+| `chemistry` | 9.7 → 114 | 0.5 → 5.9 | 80 → 255 | $177 → $47 | 28 → 230 | `characterise` (100% → 98%, `reproducibility` 2%) |
+| `batteries` | 9.7 → 112 | 0.5 → 5.7 | 35 → 105 | $399 → $107 | 13 → 95 | `characterise` (100% → 94%, `reproducibility` 6%) |
+| `biology` | 9.7 → 112 | 0.5 → 5.7 | 454 → 1,128 | $78 → $57 | 163 → 1,019 | `characterise` (100% in 2026) → `regulation` (75%) + `reproducibility` (18%) |
+
+### Issue #6 / #24 Gate Test (best-case hardware shock from 2030)
+
+Applying an optimistic hardware shock starting in 2030 (`availability ×1.10`, `cost_floor ×0.70`, `speed_limit ×1.25`, `mtbi_ceiling ×1.50`, `service_life ×1.25`) to V1:
+
+| Metric | V1 base p50 | Best-case shock p50 | Change | KS distance |
+|---|---|---|---|---|
+| `shipments_2030` (thousands) | 243 | 245 | +0.7% | 0.008 |
+| `shipments_2035` (thousands) | 960 | 998 | +3.9% | 0.024 |
+| `paid_hours_2030` (millions) | 127 | 156 | +23.1% | 0.072 |
+| `paid_hours_2035` (millions) | 1,371 | 1,862 | +35.8% | 0.091 |
+| `production_cost_2035` (US$) | 20,110 | 18,278 | -9.1% | 0.098 |
+
+Max KS distance is **0.098** (just below the 0.10 materiality threshold).
+
+### Coupled V1+V2 recursive feedback (`lab_to_fab_delay_years`: 3–7 years)
+
+| Metric | Feedback OFF p50 | Feedback ON p50 | Change | KS distance |
+|---|---|---|---|---|
+| `shipments_2030` (thousands) | 243 | 243 | +0.0% | 0.000 |
+| `shipments_2035` (thousands) | 960 | 971 | +1.1% | 0.008 |
+| `paid_hours_2030` (millions) | 127 | 127 | +0.0% | 0.001 |
+| `paid_hours_2035` (millions) | 1,371 | 1,491 | +8.7% | 0.027 |
+| `production_cost_2035` (US$) | 20,110 | 19,264 | -4.2% | 0.046 |
+
+Max KS distance is **0.046** (not material at the 0.10 threshold). Because qualifying new battery chemistries, magnets and structural materials from lab discovery to mass-manufactured robot components takes 3–7 years, **most of the recursive SDL→robotics shipment impact falls after 2035**, while measurable second-order gains appear in useful `paid_hours_2035` (+8.7%) and unit cost (-4.2%). Keep SDLs primarily as a separate R&D market submodel unless lab-to-fab timelines compress sharply.
