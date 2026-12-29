@@ -16,7 +16,7 @@ Most robotics forecasting falls into either vendor hype (unconstrained exponenti
 Work proceeds as a repeatable five-stage loop mapped to the repository layout:
 
 1. **Model tasks and bottlenecks, not just form factors (`docs/`).**
-   Focus on underlying capabilities (interventions per hour, dexterity, speed relative to humans, generalisation to unseen tasks) and constraints (payback period, integration cost, component ceilings, safety and regulation). Humanoids, mobile manipulators, fixed arms and lab robots then compete for the same task space.
+   Focus on underlying capabilities (`MTBI`, dexterity, speed relative to humans, generalisation to unseen tasks) and constraints (payback period, integration cost, component ceilings, safety and regulation). Humanoids, mobile manipulators, fixed arms and lab robots then compete for the same task space.
 2. **Anchor on empirical data and historical analogues (`data/`, `backtests/`).**
    Maintain primary-sourced time series for capability, cost, volume and supply chains. Backtest every model family on mature hardware and automation S-curves (industrial robots, solar PV, batteries, drones and lab automation) before trusting it on 2030–2035 forecasts.
 3. **Run rival models and sensitivity analysis (`src/`, `assumptions.yaml`).**
@@ -42,13 +42,17 @@ A good forecasting metric must separate real-world capability and economic impac
 
 ### Our North Star metrics
 
-To bridge capability, economics and real-world scale, this project tracks two North Star triads plus leading bottleneck indicators.
+To bridge capability, economics and real-world scale, this project tracks two North Star triads plus leading bottleneck indicators. Units, scope and proxies for the V1 metrics are defined in the [causal model](causal-model.md#definitions), which takes precedence if the two documents differ.
 
-#### 1. General-purpose robotics (factories, warehouses and services)
+#### 1. General-purpose robotics (factories and warehouses)
 
-1. **Reliable Autonomous Horizon (H95 / MTBI):** The longest unseen multi-step physical workflow completed—or continuous unattended shift sustained—at **≥95% reliability** without human intervention. This adapts the METR Time Horizon to physical work, where failures break hardware or halt lines.
-2. **Cost per human-equivalent useful hour (US$/hr):** `(robot cost + supervision + integration) / (hours used × relative speed × uptime)`. Adoption accelerates when this crosses local fully loaded wages.
-3. **Autonomous paid robot-hours per year:** Total operating hours of paid, non-teleoperated commercial work. This strips out R&D units, demos and hidden teleoperation from shipment totals.
+1. **Mean time between interventions (`MTBI`):** Mean operating hours between unplanned human interventions, on repeated work the robot is already set up to do. This is the model’s measure of capability. The **Reliable Autonomous Horizon (`H95`)** is derived from it: the longest unattended run completed with 95% probability. If interventions arrive at a constant rate, `H95 = −ln(0.95) × MTBI`, or about 5% of `MTBI`. An 8-hour run at 95% needs an `MTBI` of about 156 hours. Success on unseen tasks is a separate quantity and is not part of either metric.
+2. **Cost per human-equivalent useful hour (US$/hr):** `(weekly robot cost + supervision + integration + rework) / (scheduled hours × uptime × relative speed × good-output share)`. Adoption accelerates when this crosses local fully loaded wages.
+3. **Paid autonomous robot-hours per year:** Operating hours of factory and warehouse work that a customer pays for, less hours under teleoperation. This strips out R&D units, demos and hidden teleoperation from shipment totals.
+
+`MTBI`, `H95` and paid autonomous robot-hours have no published series. They are estimated from [named proxies](causal-model.md#proxies-for-unpublished-variables).
+
+**Required outputs of every model:** annual humanoid shipments (worldwide, all uses) and annual industrial robot installations (worldwide, as counted by the IFR). Rival models are [compared on these two series](causal-model.md#required-outputs), because simpler models do not predict the metrics above.
 
 #### 2. Self-driving laboratories (autonomous science)
 
@@ -60,8 +64,8 @@ To bridge capability, economics and real-world scale, this project tracks two No
 
 * **Unit production cost at volume** (US$/robot, tracking Wright's law)
 * **Binding component supply ceiling** (robots/year, e.g. harmonic reducers, roller screws, dexterous hands)
-* **Supervision ratio** (human teleoperation/intervention minutes per robot operating hour)
-* **Commercial payback period** (months)
+* **Supervision ratio** (human minutes spent intervening, teleoperating or monitoring, per robot operating hour)
+* **Commercial payback period** (months to recover purchase price and integration from labour savings)
 
 ## Scientific research: self-driving laboratories and autonomous experiments
 
@@ -75,5 +79,5 @@ Autonomous science is a high-leverage domain for robotics forecasting because it
 
 ### Planned integration
 
-* **Version 1 (current):** Factories and warehouses (humanoids and mobile manipulators) to 2035.
+* **Version 1 (current):** Factories and warehouses (humanoids and mobile manipulators) to 2035, in China, the US and Europe. Europe includes the UK. See the [scope rules](causal-model.md#scope-of-v1).
 * **Version 2 (autonomous science track):** Extend `docs/causal-model.md`, `data/observations.csv` and `forecasts/predictions.csv` to track the SDL North Star KPIs above alongside commercial R&D adoption.
