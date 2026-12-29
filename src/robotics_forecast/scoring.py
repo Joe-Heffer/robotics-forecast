@@ -4,6 +4,8 @@ import csv
 from datetime import date
 from pathlib import Path
 
+import numpy as np
+
 
 def read_csv(path: Path | str) -> list[dict[str, str]]:
     with open(path, encoding="utf-8", newline="") as file:
@@ -50,3 +52,24 @@ def mean_absolute_percentage_error(rows: list[dict], column: str) -> float:
             raise ValueError("actual must be non-zero")
         errors.append(abs(float(row[column]) / actual - 1))
     return sum(errors) / len(errors)
+
+
+def crps(sample: np.ndarray, actual: float) -> float:
+    """Continuous ranked probability score of a set of draws. Lower is better.
+
+    With one draw it is the absolute error.
+    """
+    x = np.sort(np.asarray(sample, dtype=float))
+    n = len(x)
+    spread = np.sum((2 * np.arange(1, n + 1) - n - 1) * x) / n**2
+    return float(np.mean(np.abs(x - actual)) - spread)
+
+
+def pinball(quantile: float, actual: float, level: float) -> float:
+    """Loss of one forecast quantile. Lower is better."""
+    gap = actual - quantile
+    return float(max(level * gap, (level - 1) * gap))
+
+
+def coverage(low: float, high: float, actual: float) -> bool:
+    return bool(low <= actual <= high)

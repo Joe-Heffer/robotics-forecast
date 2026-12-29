@@ -48,7 +48,7 @@ class Loops:
 SUPPLY_ONLY = Loops(data=False, ai_progress=False, capital="off")
 
 
-def _is_distribution(spec: dict) -> bool:
+def is_distribution(spec: dict) -> bool:
     return set(spec) in ({"p10", "p90"}, {"low", "mode", "high"})
 
 
@@ -59,7 +59,7 @@ def _draw(name: str, spec: Any, seed: int, n: int, out: dict[str, Any]) -> None:
     elif "type" in spec:
         rng = np.random.default_rng([seed, crc32(name.encode())])
         out[name] = sample_distribution(spec, rng, n)
-    elif not _is_distribution(spec):
+    elif not is_distribution(spec):
         for key, value in spec.items():
             _draw(f"{name}.{key}", value, seed, n, out)
     else:

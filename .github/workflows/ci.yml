@@ -24,9 +24,14 @@ jobs:
       - run: uv run robotics-forecast simulate
       - run: uv run robotics-forecast simulate --model causal
       - run: uv run robotics-forecast compare
-      - run: uv run robotics-forecast sensitivity
       - run: uv run robotics-forecast fit
-      - run: uv run robotics-forecast backtest
+      - name: Report backtests, rival models and sensitivity
+        shell: bash
+        run: |
+          for command in tournament backtest "sensitivity --fixed"; do
+            uv run robotics-forecast $command --format markdown | tee -a "$GITHUB_STEP_SUMMARY"
+            echo >> "$GITHUB_STEP_SUMMARY"
+          done
       - run: uv run robotics-forecast score
       - run: uv run robotics-forecast build-site
       - name: Report assumption impact

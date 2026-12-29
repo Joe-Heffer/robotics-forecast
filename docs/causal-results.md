@@ -6,9 +6,9 @@ These results come from the first version of the [causal model](causal-model.md#
 
 **The trend line keeps supplying the published forecasts, for both required outputs and every horizon.**
 
-* The causal model has not been scored on past data. Only two years of humanoid shipments are in `data/`.
+* The full causal model has not been scored on past data. Only two years of humanoid shipments are in `data/`. Its cost and supply parts have been [tested on other technologies](backtest-results.md).
 * It copies industrial installations from the trend line, so it ties there.
-* The project’s rule is to use the trend line unless the causal model beats it in backtests. The full decision rule belongs to issue 17 and is not yet written.
+* The project’s rule is to use the trend line unless the causal model beats it in backtests. The [decision rule](decision-rule.md) was fixed before the backtests were run.
 
 ## Forecast
 
@@ -53,7 +53,7 @@ Rank correlation with the result, from `robotics-forecast sensitivity`:
 | US cost per useful hour, 2035 | Yearly `MTBI` growth (−0.33), scheduled hours (−0.32), 2026 production cost (0.32) |
 | `MTBI`, 2035 | Yearly growth (0.59), ceiling (0.58) |
 
-Growth in other uses lowers V1 hours because those humanoids compete for the same parts. Better evidence would help most on other uses, component expansion, and `MTBI` over time. The rankings depend on the ranges given to each guess, and inputs with a single fixed value cannot appear. Those include the size of each task group, wages and tariffs.
+Growth in other uses lowers V1 hours because those humanoids compete for the same parts. Better evidence would help most on other uses, component expansion, and `MTBI` over time. The rankings depend on the ranges given to each guess, and inputs with a single fixed value cannot appear. Those include the size of each task group, wages and tariffs. `sensitivity --fixed` tests them by moving each one 10%. See the [ranking by year](backtest-results.md#which-inputs-to-research-first).
 
 ## Check against 2026
 
