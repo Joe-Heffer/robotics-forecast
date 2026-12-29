@@ -245,10 +245,11 @@ def test_topics_models_and_benchmarks_are_checked(log, file, key, changes, messa
     assert any(message in e for e in forecast_log.errors(log))
 
 
-def test_unknown_model_suffix_is_rejected(log):
+@pytest.mark.parametrize("bad_id", ["F13-magic", "F13-"])
+def test_unknown_model_suffix_is_rejected(log, bad_id):
     for file in ("predictions.csv", "provenance.csv"):
-        _last(log, file, "F13-causal")["id"] = "F13-magic"
-    assert any("unknown model magic" in e for e in forecast_log.errors(log))
+        _last(log, file, "F13-causal")["id"] = bad_id
+    assert any("unknown model" in e for e in forecast_log.errors(log))
 
 
 def test_benchmark_recorded_with_hindsight_is_rejected(log):

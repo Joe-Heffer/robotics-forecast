@@ -20,8 +20,8 @@ DRAWS = 10_000
 
 def split_id(key: str) -> tuple[str, str | None]:
     """Split F13-causal into its question and model. A judged forecast has none."""
-    question, _, model = key.partition("-")
-    return question, model or None
+    question, sep, model = key.partition("-")
+    return question, (model if sep else None)
 
 
 def read_csv(path: Path | str) -> list[dict[str, str]]:

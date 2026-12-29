@@ -465,12 +465,17 @@ def score(log: forecast_log.Log) -> str:
         out.append("None resolved.")
 
     out += ["", "Against outside forecasts, on the same questions"]
-    outside: dict[str, list[tuple[float, float, str]]] = {}
-    points = []
-    for row in log["benchmarks.csv"]:
+    latest_benchmarks: dict[tuple[str, str], dict[str, str]] = {}
+    for row in sorted(log["benchmarks.csv"], key=lambda r: r["recorded_on"]):
         s = judged.get(row["id"])
         day = date.fromisoformat(row["recorded_on"])
-        mine = s.on(day) if s and day < s.known else None
+        if s and day < s.known:
+            latest_benchmarks[(row["id"], row["forecaster"])] = row
+    outside: dict[str, list[tuple[float, float, str]]] = {}
+    points = []
+    for row in latest_benchmarks.values():
+        s = judged[row["id"]]
+        mine = s.on(date.fromisoformat(row["recorded_on"]))
         if mine is None:
             continue
         if row["kind"] == "probability":
@@ -479,11 +484,17 @@ def score(log: forecast_log.Log) -> str:
                 (scoring.brier(mine, s.outcome), theirs, s.group)
             )
         else:
+            side = (
+                "on the line"
+                if mine == 0.5
+                else "right side"
+                if (mine > 0.5) == bool(s.outcome)
+                else "wrong side"
+            )
             points.append(
                 f"{row['forecaster']} on {row['id']}: "
                 f"{'right' if int(row['implies']) == s.outcome else 'wrong'} side of "
-                f"the line; judged {mine:.0%}, "
-                f"{'right' if (mine > 0.5) == bool(s.outcome) else 'wrong'} side"
+                f"the line; judged {mine:.0%}, {side}"
             )
     for name, rows in outside.items():
         out.append(f"{name} (n={len(rows)}): {_versus(rows)}")

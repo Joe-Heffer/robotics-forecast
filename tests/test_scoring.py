@@ -132,6 +132,43 @@ def test_later_updates_do_not_help_against_others(log):
     assert "baseline (n=1): judged 0.109" in reports.score(log)
 
 
+def test_updated_benchmarks_use_latest_and_even_judged_is_on_the_line(log):
+    row = next(r for r in log["predictions.csv"] if r["id"] == "F04")
+    log["predictions.csv"].append({**row, "date": "2027-02-01", "probability": "0.50"})
+    log["benchmarks.csv"].append(
+        {
+            **log["benchmarks.csv"][0],
+            "recorded_on": "2027-02-01",
+            "published_on": "2027-02-01",
+            "value": "640000",
+            "implies": "0",
+        }
+    )
+    log["benchmarks.csv"] += [
+        {
+            **log["benchmarks.csv"][0],
+            "forecaster": "Metaculus",
+            "kind": "probability",
+            "value": "0.8",
+            "implies": "",
+        },
+        {
+            **log["benchmarks.csv"][0],
+            "recorded_on": "2027-02-01",
+            "published_on": "2027-02-01",
+            "forecaster": "Metaculus",
+            "kind": "probability",
+            "value": "0.2",
+            "implies": "",
+        },
+    ]
+    log["resolutions.csv"] = [result("F04", "0")]
+    text = reports.score(log)
+    assert text.count("IFR on F04:") == 1
+    assert "IFR on F04: right side of the line; judged 50%, on the line" in text
+    assert "Metaculus (n=1): judged 0.250, theirs 0.040" in text
+
+
 def test_queries_match_the_log(log):
     asked = {r["id"] for r in log["questions.csv"]}
     assert set(translate.QUERIES) <= asked
