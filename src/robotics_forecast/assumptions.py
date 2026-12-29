@@ -399,6 +399,12 @@ def validate(
                         f"series={ref['series']} period={ref['period']}) "
                         "matched no rows"
                     )
+                if len(matches) > 1:
+                    raise ValueError(
+                        f"{label}: data_ref ({ref['file']} "
+                        f"series={ref['series']} period={ref['period']}) "
+                        f"matched {len(matches)} rows; add a region"
+                    )
                 if "value" in entry and _is_number(entry["value"]):
                     scale = float(ref.get("scale", 1.0))
                     expected = float(matches[0]["value"]) * scale

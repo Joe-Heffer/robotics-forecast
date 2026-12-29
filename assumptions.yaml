@@ -88,6 +88,7 @@ industrial:
 # Causal model. Money is in constant 2026 US dollars. Robots are in thousands.
 # A value can be a number, {p10, p90} (lognormal), {low, mode, high} (triangular),
 # or a mapping by region, robot type, task or component whose entries are any of these.
+# In place of value, distribution takes a named type: normal, lognormal, triangular or beta.
 causal:
   # Starting point, 2026
   v1_share_of_shipments:

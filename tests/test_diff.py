@@ -86,9 +86,50 @@ def test_legacy_untyped_assumptions_diff_cleanly(tmp_path):
 
     legacy_reg = assumptions.load(legacy_path)
     head_reg = assumptions.load(ROOT / "assumptions.yaml")
+    assert diff.changed_inputs(legacy_reg, head_reg) == []
+    assert "humanoid.shipped_q4_2026" in diff.changed_notes(legacy_reg, head_reg)
     results = diff.compare(legacy_reg, head_reg)
     assert results
     for d in results:
         assert d.base_p10 == d.head_p10
         assert d.base_p50 == d.head_p50
         assert d.base_p90 == d.head_p90
+
+
+def _causal_registers():
+    base = assumptions.load(ROOT / "assumptions.yaml")
+    base["samples"] = base["causal_samples"] = 1000
+    return base, copy.deepcopy(base)
+
+
+def test_causal_diff_reports_a_causal_input():
+    base, head = _causal_registers()
+    assert all(
+        (d.base_p10, d.base_p50, d.base_p90) == (d.head_p10, d.head_p50, d.head_p90)
+        for d in diff.compare(base, head, model="causal")
+    )
+    head["causal"]["mtbi_annual_growth"]["value"] = {"p10": 2.4, "p90": 4.8}
+    results = diff.compare(base, head, model="causal")
+    last = {d.series: d for d in results if d.year == 2035}
+    assert last["MTBI (hours)"].head_p50 > last["MTBI (hours)"].base_p50
+    text = diff.format_text(results, diff.changed_inputs(base, head), "causal")
+    assert "Changed inputs: causal.mtbi_annual_growth\n" in text
+    assert "No effect on: industrial (thousands)\n" in text
+    assert "nan" not in text and "inf" not in text
+
+
+def test_settings_and_notes_are_told_apart():
+    base, head = _causal_registers()
+    head["seed"] = base["seed"] + 1
+    head["humanoid"]["slump"]["rationale"] = "Reworded."
+    assert diff.changed_inputs(base, head) == ["seed"]
+    assert diff.changed_notes(base, head) == ["humanoid.slump"]
+
+
+def test_format_handles_payback_that_never_comes():
+    inf = float("inf")
+    row = diff.QuantileDiff("payback", 2030, 5.0, 4.0, 90.0, inf, inf, inf)
+    table = diff.format_markdown([row])
+    assert "5.00 → 4.00 (Δ -1.00 (-20.0%))" in table
+    assert "| 90.0 → never |" in table
+    assert "never → never (Δ 0.0)" in table

@@ -30,6 +30,7 @@ def validate(
         warnings_list = assumptions.validate(
             assumptions_path, observations_path, stale_days=stale_days
         )
+        causal.check(assumptions.load(assumptions_path))
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
@@ -51,11 +52,12 @@ def run_diff(
     base_reg = assumptions.load(base_path)
     head_reg = assumptions.load(head_path)
     changed = diff.changed_inputs(base_reg, head_reg)
+    notes = diff.changed_notes(base_reg, head_reg)
     results = diff.compare(base_reg, head_reg, model=model)
     if fmt == "markdown":
-        print(diff.format_markdown(results, changed=changed, model=model))
+        print(diff.format_markdown(results, changed, model, notes))
     else:
-        print(diff.format_text(results, changed=changed, model=model))
+        print(diff.format_text(results, changed, model, notes))
 
 
 def _show(value: float | None, width: int = 9) -> str:
@@ -286,7 +288,7 @@ def main(argv: list[str] | None = None) -> None:
             sub.add_argument("--top", type=_positive, default=15)
 
     val_parser = subparsers.add_parser(
-        "validate", help="Validate assumptions, observations, and provenance links"
+        "validate", help="Validate the inputs and check that both models run on them"
     )
     val_parser.add_argument(
         "--assumptions",

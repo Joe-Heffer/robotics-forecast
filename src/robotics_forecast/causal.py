@@ -14,7 +14,7 @@ from zlib import crc32
 import numpy as np
 
 from . import baseline
-from .assumptions import values
+from .assumptions import sample_distribution, values
 
 YEARS = tuple(range(2026, 2036))
 REGIONS = ("china", "us", "europe")
@@ -56,6 +56,9 @@ def _draw(name: str, spec: Any, seed: int, n: int, out: dict[str, Any]) -> None:
     """Draw one input. Each has its own stream, so changing one leaves the rest."""
     if not isinstance(spec, dict):
         out[name] = float(spec)
+    elif "type" in spec:
+        rng = np.random.default_rng([seed, crc32(name.encode())])
+        out[name] = sample_distribution(spec, rng, n)
     elif not _is_distribution(spec):
         for key, value in spec.items():
             _draw(f"{name}.{key}", value, seed, n, out)
@@ -90,8 +93,9 @@ def draw(
     # Shared with the baseline, so that both models start from the same 2026.
     human = values(register, "humanoid")
     q4, slump = human["shipped_q4_2026"], human["slump"]
-    out["shipments_2026"] = human["shipped_jan_sep_2026"] + stream("q4").triangular(
-        q4["low"], q4["mode"], q4["high"], n
+    # Files from before named distributions leave out the type.
+    out["shipments_2026"] = human["shipped_jan_sep_2026"] + sample_distribution(
+        {"type": "triangular", **q4}, stream("q4"), n
     )
     rng = stream("slump")
     year = rng.integers(slump["first_year"], slump["last_year"] + 1, n)
@@ -635,6 +639,25 @@ def regime(register: dict[str, Any], name: str | None) -> dict[str, Any]:
     if name not in regimes:
         raise ValueError(f"unknown policy regime {name}; choose from {sorted(regimes)}")
     return regimes[name]
+
+
+def check(register: dict[str, Any], n: int = 100) -> None:
+    """Raise ValueError if either model cannot run on the register.
+
+    A short run also exercises the baseline, which supplies the industrial series.
+    """
+    for name in (None, *register.get("policy_regimes", {})):
+        label = f"policy regime {name}" if name else "default run"
+        try:
+            result = simulate(register, n=n, overrides=regime(register, name))
+        except (KeyError, TypeError, ValueError) as error:
+            raise ValueError(
+                f"{label}: the models cannot use these inputs "
+                f"({type(error).__name__}: {error})"
+            ) from error
+        for series in (result.humanoid_shipments, result.industrial_installations):
+            if not np.isfinite(series).all():
+                raise ValueError(f"{label}: shipments are not finite")
 
 
 def without(loops: Loops, names: list[str]) -> Loops:

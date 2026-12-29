@@ -15,7 +15,7 @@ These results come from the first version of the [causal model](causal-model.md#
 | Result (10%, 50%, 90%) | 2030 | 2035 |
 |---|---|---|
 | Humanoid shipments, all uses, thousands | 124, 231, 383 | 327, 850, 2,387 |
-| Trend line, same series | 104, 294, 809 | 126, 960, 7,338 |
+| Trend line, same series | 104, 293, 813 | 124, 959, 7,424 |
 
 The causal range is narrower than the trend line’s because supply limits cap the fast runs. That is a disagreement between models and no sign that the causal model is more accurate.
 

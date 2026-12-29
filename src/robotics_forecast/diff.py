@@ -6,13 +6,36 @@ from typing import Any
 
 import numpy as np
 
-from . import baseline
+from . import analysis, baseline, causal
 
 Paths = dict[int, np.ndarray]
 ModelRunner = Callable[[dict[str, Any]], dict[str, Paths]]
 
+
+def _run_causal(register: dict[str, Any]) -> dict[str, Paths]:
+    """The main causal outputs. Cost, payback and MTBI are for a humanoid on totes."""
+    r, mobile = causal.simulate(register), len(causal.MOBILE)
+    series = {
+        "humanoid (thousands)": r.humanoid_shipments,
+        "industrial (thousands)": r.industrial_installations,
+        "paid hours (millions)": r.paid_hours[..., :mobile].sum(axis=(2, 3)),
+        "MTBI (hours)": r.mtbi[:, :, 0, 0],
+        "humanoid production cost (US$)": r.production_cost[:, :, 0],
+    }
+    for i, region in enumerate(causal.REGIONS):
+        units = r.v1_units[:, :, i, :mobile].sum(axis=2)
+        series[f"{region} V1 mobile robots (thousands)"] = units
+        series[f"{region} cost per useful hour (US$)"] = r.cost[:, :, i, 0, 0]
+        series[f"{region} payback (months)"] = r.payback[:, :, i, 0, 0]
+    return {
+        name: {year: sample[:, y] for y, year in enumerate(causal.YEARS)}
+        for name, sample in series.items()
+    }
+
+
 MODELS: dict[str, ModelRunner] = {
     "baseline": baseline.run,
+    "causal": _run_causal,
 }
 
 
@@ -31,23 +54,48 @@ class QuantileDiff:
 
 
 def _flatten_entries(register: dict[str, Any]) -> dict[str, Any]:
+    """Map ``group.name`` to each entry, and settings such as ``seed`` to values."""
     entries: dict[str, Any] = {}
     for group, section in register.items():
-        if not isinstance(section, dict):
-            continue
-        for name, entry in section.items():
-            entries[f"{group}.{name}"] = entry
+        if isinstance(section, dict):
+            entries.update({f"{group}.{name}": e for name, e in section.items()})
+        else:
+            entries[group] = {"value": section}
     return entries
+
+
+def _spec(entry: dict[str, Any] | None) -> Any:
+    """The part of an entry that the models read.
+
+    Older files leave out a distribution's type. The parameter names identify it,
+    so adding the type is not a change.
+    """
+    if entry is None:
+        return None
+    if "distribution" in entry:
+        return {k: v for k, v in entry["distribution"].items() if k != "type"}
+    return entry["value"]
 
 
 def changed_inputs(
     base_register: dict[str, Any], head_register: dict[str, Any]
 ) -> list[str]:
-    """Return sorted ``group.name`` keys that differ between two registers."""
+    """Return sorted names of inputs added, removed or given a new value."""
     base = _flatten_entries(base_register)
     head = _flatten_entries(head_register)
     keys = sorted(set(base) | set(head))
-    return [k for k in keys if base.get(k) != head.get(k)]
+    return [k for k in keys if _spec(base.get(k)) != _spec(head.get(k))]
+
+
+def changed_notes(
+    base_register: dict[str, Any], head_register: dict[str, Any]
+) -> list[str]:
+    """Return inputs whose status, source or other notes changed, but not the value."""
+    base = _flatten_entries(base_register)
+    head = _flatten_entries(head_register)
+    moved = changed_inputs(base_register, head_register)
+    keys = sorted(set(base) & set(head))
+    return [k for k in keys if base[k] != head[k] and k not in moved]
 
 
 def compare(
@@ -63,19 +111,19 @@ def compare(
     base_out = runner(base_register)
     head_out = runner(head_register)
     diffs: list[QuantileDiff] = []
-    for series in sorted(set(base_out) | set(head_out)):
+    for series in dict.fromkeys([*base_out, *head_out]):
         base_series = base_out.get(series, {})
         head_series = head_out.get(series, {})
         for year in sorted(set(base_series) | set(head_series)):
             if year in base_series:
                 bp10, bp50, bp90 = (
-                    float(x) for x in np.percentile(base_series[year], [10, 50, 90])
+                    float(x) for x in analysis.quantiles(base_series[year])
                 )
             else:
                 bp10 = bp50 = bp90 = float("nan")
             if year in head_series:
                 hp10, hp50, hp90 = (
-                    float(x) for x in np.percentile(head_series[year], [10, 50, 90])
+                    float(x) for x in analysis.quantiles(head_series[year])
                 )
             else:
                 hp10 = hp50 = hp90 = float("nan")
@@ -94,49 +142,70 @@ def compare(
     return diffs
 
 
+def _number(value: float) -> str:
+    if np.isnan(value):
+        return "none"
+    if np.isinf(value):
+        return "never"
+    return f"{value:.1f}" if abs(value) >= 10 else f"{value:.2f}"
+
+
 def _format_delta(base: float, head: float) -> str:
-    if np.isnan(base) or np.isnan(head):
-        return f"{base:.1f} -> {head:.1f}"
+    """The change, or both values where a difference has no meaning."""
+    if base == head:
+        return "0.0"
+    if not (np.isfinite(base) and np.isfinite(head)):
+        return f"{_number(base)} → {_number(head)}"
     delta = head - base
-    if delta == 0:
-        return "0.0 (0.0%)"
-    if base != 0:
-        pct = delta / base * 100
-        return f"{delta:+.1f} ({pct:+.1f}%)"
-    return f"{delta:+.1f}"
+    sign = "+" if delta > 0 else ""
+    text = sign + _number(delta)
+    return f"{text} ({delta / base:+.1%})" if base else text
 
 
 def _format_cell_md(base: float, head: float) -> str:
-    if np.isnan(base) or np.isnan(head):
-        return f"{base:.1f} → {head:.1f}"
-    delta = head - base
-    if delta == 0:
-        return f"{base:.1f} → {head:.1f} (Δ 0.0)"
-    if base != 0:
-        pct = delta / base * 100
-        return f"{base:.1f} → {head:.1f} (Δ {delta:+.1f}, {pct:+.1f}%)"
-    return f"{base:.1f} → {head:.1f} (Δ {delta:+.1f})"
+    cell = f"{_number(base)} → {_number(head)}"
+    if base != head and not (np.isfinite(base) and np.isfinite(head)):
+        return cell
+    return f"{cell} (Δ {_format_delta(base, head)})"
+
+
+def _split(diffs: list[QuantileDiff]) -> tuple[list[QuantileDiff], list[str]]:
+    """Separate the rows of series that moved from the names of those that did not."""
+    moved = {
+        d.series
+        for d in diffs
+        if (d.base_p10, d.base_p50, d.base_p90) != (d.head_p10, d.head_p50, d.head_p90)
+    }
+    same = dict.fromkeys(d.series for d in diffs if d.series not in moved)
+    return [d for d in diffs if d.series in moved], list(same)
 
 
 def format_text(
     diffs: list[QuantileDiff],
     changed: list[str] | None = None,
     model: str = "baseline",
+    notes: list[str] | None = None,
 ) -> str:
     """Format quantile diffs as an aligned plain-text table."""
     lines = [f"Assumption impact report ({model})"]
     if changed is not None:
-        if changed:
-            lines.append("Changed inputs: " + ", ".join(changed))
-        else:
-            lines.append("Changed inputs: none")
-    lines.append(f"{'series':<12}{'year':>6}{'10% Δ':>20}{'50% Δ':>20}{'90% Δ':>20}")
-    for d in diffs:
+        lines.append("Changed inputs: " + (", ".join(changed) or "none"))
+    if notes:
+        lines.append("Changed notes only: " + ", ".join(notes))
+    rows, same = _split(diffs)
+    if same:
+        lines.append("No effect on: " + ", ".join(same))
+    if rows:
+        width = max(12, *(len(d.series) + 1 for d in rows))
         lines.append(
-            f"{d.series:<12}{d.year:>6}"
-            f"{_format_delta(d.base_p10, d.head_p10):>20}"
-            f"{_format_delta(d.base_p50, d.head_p50):>20}"
-            f"{_format_delta(d.base_p90, d.head_p90):>20}"
+            f"{'series':<{width}}{'year':>6}{'10% Δ':>22}{'50% Δ':>22}{'90% Δ':>22}"
+        )
+    for d in rows:
+        lines.append(
+            f"{d.series:<{width}}{d.year:>6}"
+            f"{_format_delta(d.base_p10, d.head_p10):>22}"
+            f"{_format_delta(d.base_p50, d.head_p50):>22}"
+            f"{_format_delta(d.base_p90, d.head_p90):>22}"
         )
     return "\n".join(lines)
 
@@ -145,22 +214,26 @@ def format_markdown(
     diffs: list[QuantileDiff],
     changed: list[str] | None = None,
     model: str = "baseline",
+    notes: list[str] | None = None,
 ) -> str:
-    """Format quantile diffs as GitHub-flavored Markdown."""
+    """Format quantile diffs as GitHub-flavoured Markdown."""
     lines = [f"## Assumption impact report ({model})", ""]
     if changed is not None:
-        if changed:
-            items = ", ".join(f"`{k}`" for k in changed)
-            lines.append(f"Changed inputs: {items}")
-        else:
-            lines.append("Changed inputs: none")
-        lines.append("")
-    lines.append(
-        "| Series | Year | 10% (base → head, Δ) "
-        "| 50% (base → head, Δ) | 90% (base → head, Δ) |"
-    )
-    lines.append("|---|---:|---:|---:|---:|")
-    for d in diffs:
+        names = ", ".join(f"`{k}`" for k in changed) or "none"
+        lines += [f"Changed inputs: {names}", ""]
+    if notes:
+        names = ", ".join(f"`{k}`" for k in notes)
+        lines += [f"Changed notes only: {names}", ""]
+    rows, same = _split(diffs)
+    if same:
+        lines += ["No effect on: " + ", ".join(same), ""]
+    if rows:
+        lines += [
+            "| Series | Year | 10% (base → head, Δ) "
+            "| 50% (base → head, Δ) | 90% (base → head, Δ) |",
+            "|---|---:|---:|---:|---:|",
+        ]
+    for d in rows:
         lines.append(
             f"| {d.series} | {d.year} "
             f"| {_format_cell_md(d.base_p10, d.head_p10)} "

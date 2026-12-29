@@ -38,9 +38,19 @@ jobs:
           base_commit=$(git merge-base "$BASE" HEAD)
           if git cat-file -e "$base_commit:assumptions.yaml" 2>/dev/null; then
             tmp_base=$(mktemp --suffix=.yaml)
-            trap 'rm -f "$tmp_base"' EXIT
+            report=$(mktemp)
+            trap 'rm -f "$tmp_base" "$report"' EXIT
             git show "$base_commit:assumptions.yaml" > "$tmp_base"
-            uv run robotics-forecast diff "$tmp_base" assumptions.yaml --format markdown >> "$GITHUB_STEP_SUMMARY"
+            # The base file can predate an input that the models now need, so a
+            # failed comparison warns. The validate step checks the new file.
+            for model in baseline causal; do
+              if uv run robotics-forecast diff "$tmp_base" assumptions.yaml --model "$model" --format markdown > "$report"; then
+                cat "$report" >> "$GITHUB_STEP_SUMMARY"
+                echo >> "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::warning::Could not compare assumptions with the $model model."
+              fi
+            done
           fi
       - name: Check that the prediction log is append-only
         if: github.event_name == 'pull_request'

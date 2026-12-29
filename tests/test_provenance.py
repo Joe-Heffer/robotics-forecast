@@ -182,6 +182,36 @@ def test_broken_data_refs_rejected(tmp_path):
         assumptions.validate(a_dst, obs_dst)
 
 
+def test_ambiguous_data_ref_rejected(tmp_path):
+    a_dst, obs_dst, _ = _copy_fixture(tmp_path)
+    rows = obs_dst.read_text(encoding="utf-8").splitlines()
+    extra = next(r for r in rows if r.startswith("industrial_installations,2025"))
+    rows.append(extra.replace(",global,", ",china,"))
+    obs_dst.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="matched 2 rows"):
+        assumptions.validate(a_dst, obs_dst)
+
+
+@pytest.mark.parametrize(
+    ("group", "name", "spec"),
+    [
+        ("causal", "mtbi_annual_growth", {"p10": 2.0, "p90": 1.0}),
+        ("causal", "wage", {"china": 6.5}),
+        ("humanoid", "slump", {"probability": 0.5}),
+        ("policy_regimes", "free-trade", {"misspelt": 1}),
+    ],
+)
+def test_cli_validate_rejects_inputs_the_models_cannot_use(
+    tmp_path, capsys, group, name, spec
+):
+    a_dst, _, data = _copy_fixture(tmp_path)
+    data[group][name]["value"] = spec
+    _write_yaml(a_dst, data)
+    with pytest.raises(SystemExit):
+        cli.main(["validate", "--assumptions", str(a_dst)])
+    assert "the models cannot use these inputs" in capsys.readouterr().err
+
+
 def test_stale_measured_input_warns_without_failing(tmp_path):
     a_dst, obs_dst, data = _copy_fixture(tmp_path)
     data["humanoid"]["shipped_jan_sep_2026"]["last_verified"] = "2025-01-01"
