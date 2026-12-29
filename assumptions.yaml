@@ -415,6 +415,14 @@ causal:
     value: {us: 0, europe: 0}
     status: guess
     rationale: Set to 1 to bar robots made in China.
+  china_component_share:
+    value: {reducers: 0.5, roller_screws: 0.5, hands: 0.8}
+    status: guess
+    rationale: China's share of world component capacity, held constant. No figures were found. Japan is a large maker of reducers, and most hands are made by Chinese suppliers. Matters only when component_export_control is above 0.
+  component_export_control:
+    value: 0
+    status: guess
+    rationale: Share of China's components withheld from robot makers in the US and Europe, from 2027. 1 is a full stop.
   origin_cost:
     value: {china: 1.0, us: 1.6, europe: 1.5}
     status: guess
@@ -457,7 +465,18 @@ policy_regimes:
     value:
       import_ban: {us: 1, europe: 1}
     status: guess
-    rationale: The US and Europe bar robots made in China from 2027. Chinese export controls would act in the same way.
+    rationale: The US and Europe bar robots made in China from 2027. A Chinese ban on exporting finished robots would act in the same way.
+  component-controls:
+    value:
+      component_export_control: 1
+    status: guess
+    rationale: China stops selling robot components to makers in the US and Europe from 2027, but still sells finished robots.
+  decoupling:
+    value:
+      import_ban: {us: 1, europe: 1}
+      component_export_control: 1
+    status: guess
+    rationale: Both of the above. The US and Europe build their own robots without Chinese components.
   slow-certification:
     value:
       certification_year: {china: 2030, us: 2032, europe: 2033}
