@@ -295,6 +295,7 @@ def _print_sdl_table(result: sdl.SDLResult, domain: str) -> None:
                 "Cost per validated experiment (2026 US$)",
                 result.cost_per_experiment[:, :, d],
             ),
+            ("Loop time (hours)", result.loop_hours[:, :, d].sum(axis=-1)),
             ("Leverage (E1 exp/week/FTE)", result.leverage[:, :, d]),
         ):
             print(f"\n{title}")
@@ -318,6 +319,10 @@ def _print_sdl_table(result: sdl.SDLResult, domain: str) -> None:
 
 
 def run_sdl(args: argparse.Namespace) -> None:
+    if args.no_feedback and not args.coupled:
+        raise ValueError("--no-feedback needs --coupled")
+    if args.domain != "all" and (args.coupled or args.gate_test):
+        raise ValueError("--domain applies only to the standalone SDL model")
     register = assumptions.load(args.assumptions)
     if args.gate_test:
         payload = sdl.gate_test(register, n=args.samples)
@@ -553,7 +558,8 @@ def main(argv: list[str] | None = None) -> None:
         default="all",
         help="Filter standalone SDL output to one domain",
     )
-    sdl_parser.add_argument(
+    sdl_mode = sdl_parser.add_mutually_exclusive_group()
+    sdl_mode.add_argument(
         "--coupled",
         action="store_true",
         help="Run coupled V1+V2 simulation comparing recursive feedback on vs off",
@@ -563,7 +569,7 @@ def main(argv: list[str] | None = None) -> None:
         action="store_true",
         help="Disable recursive hardware feedback when running --coupled",
     )
-    sdl_parser.add_argument(
+    sdl_mode.add_argument(
         "--gate-test",
         action="store_true",
         help="Run the Issue #6 best-case hardware shock gate test on V1",

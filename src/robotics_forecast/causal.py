@@ -435,8 +435,9 @@ def simulate(
                 hardware_boost is not None
                 and hardware_boost.cost_floor_mult is not None
             ):
-                yr_floor = np.clip(
-                    floor * hardware_boost.cost_floor_mult[:, y, None], 0.05, 0.9
+                yr_floor = np.maximum(
+                    floor * hardware_boost.cost_floor_mult[:, y, None],
+                    np.minimum(floor, 0.05),
                 )
             unit_cost = unit_cost_2026 * (yr_floor + (1 - yr_floor) * volume)
         else:
@@ -463,8 +464,10 @@ def simulate(
         wage = wage_2026 * (1 + wage_growth) ** y
         yr_avail = p["availability"]
         if hardware_boost is not None and hardware_boost.availability_mult is not None:
-            yr_avail = np.clip(
-                yr_avail * _wide(hardware_boost.availability_mult[:, y]), 0.05, 0.98
+            # The cap must not pull down an input that already exceeds it.
+            yr_avail = np.minimum(
+                yr_avail * _wide(hardware_boost.availability_mult[:, y]),
+                np.maximum(yr_avail, 0.98),
             )
         yr_life = life
         if hardware_boost is not None and hardware_boost.service_life_mult is not None:

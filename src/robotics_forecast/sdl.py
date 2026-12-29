@@ -1,7 +1,7 @@
 """Self-driving laboratory (SDL) causal submodel, V2 autonomous science track.
 
 Models the four-stage closed scientific loop (plan -> prepare -> characterise ->
-update), shifting downstream bottlenecks (reagents, reproducibility, regulation),
+update), shifting downstream bottlenecks (reagents, regulation), reproducibility losses,
 commercial R&D adoption driven by discovery ROI, the V1 best-case gate test, and
 optional lagged recursive hardware feedback into the V1 robotics model.
 """
@@ -27,7 +27,8 @@ SECTOR_DOMAIN = {
     "national_labs": "materials",
 }
 STAGES = ("plan", "prepare", "characterise", "update")
-BOTTLENECKS = (*STAGES, "reagents", "reproducibility", "regulation")
+# Failed replications reduce yield. They are not a capacity, so they never bind.
+BOTTLENECKS = (*STAGES, "reagents", "regulation")
 MTBI_REGIMES = (
     ("hours", 0.0, 8.0),
     ("overnight", 8.0, 24.0),
@@ -53,6 +54,8 @@ def draw(
     register: dict[str, Any], n: int, overrides: dict[str, Any] | None = None
 ) -> dict[str, Any]:
     """Draw every SDL input using deterministic crc32-keyed streams."""
+    if "sdl" not in register:
+        raise ValueError("assumptions have no sdl section")
     specs = values(register, "sdl")
     unknown = set(overrides or {}) - set(specs)
     if unknown:
@@ -138,9 +141,6 @@ def simulate(
     reag_growth = one("reagent_ceiling_growth")[:, None]
     reg_ceil = _domain_array(p, "regulation_ceiling", n)
     survival = np.clip(_domain_array(p, "survival_rate", n), 0.05, 0.999)
-    # Reproducibility capacity puts false-positive rework on the same weekly scale.
-    min_stage_2026 = stage_2026.min(axis=-1)
-    repro_cap = (survival / np.maximum(1.0 - survival, 1e-6)) * min_stage_2026 * 1.2
 
     hourly_cost = one("researcher_hourly_cost")[:, None]
     fte_2026 = one("fte_per_cell_2026")[:, None]
@@ -219,22 +219,19 @@ def simulate(
 
         reag_cap = reag_2026 * (reag_growth**y)
         reg_cap_yr = np.broadcast_to(reg_ceil, (n, nd))
-        # Physical caps set throughput; all 7 constraints compete for binding status.
-        phys_caps = np.concatenate(
-            [s_cap, reag_cap[..., None], reg_cap_yr[..., None]], axis=-1
-        )
-        all_caps = np.concatenate(
+        # Downtime slows the cell's own stages. Reagent supply and regulation are
+        # limits from outside the cell, so downtime does not lower them.
+        caps = np.concatenate(
             [
-                s_cap,
+                s_cap * uptime[..., None],
                 reag_cap[..., None],
-                repro_cap[..., None],
                 reg_cap_yr[..., None],
             ],
             axis=-1,
         )
-        raw_tput = phys_caps.min(axis=-1) * uptime
+        raw_tput = caps.min(axis=-1)
         val_tput = raw_tput * survival
-        bind_idx = all_caps.argmin(axis=-1).astype(np.int8)
+        bind_idx = caps.argmin(axis=-1).astype(np.int8)
 
         # FTE staffing falls towards floor as Lab MTBI increases
         mtbi_factor = mtbi_2026[:, None] / np.maximum(mtbi, 1e-6)
@@ -525,6 +522,7 @@ def summary(result: SDLResult) -> list[dict[str, Any]]:
         ("uptime", "share", result.uptime),
         ("raw_throughput", "exp/week/cell", result.raw_throughput),
         ("validated_throughput", "E1 exp/week/cell", result.validated_throughput),
+        ("loop_time", "hours", result.loop_hours.sum(axis=-1)),
         ("cost_per_experiment", "2026 US$/E1 exp", result.cost_per_experiment),
         ("leverage", "E1 exp/week/FTE", result.leverage),
         (

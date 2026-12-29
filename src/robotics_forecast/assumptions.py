@@ -788,6 +788,12 @@ def validate_dataset(
             if col not in signed and num < 0:
                 raise ValueError(f"{prefix}: {col} must be >= 0")
             parsed[col] = num
+        if not_reported_allowed and (row["value"].strip() == "not_reported") != (
+            row["bound"] == "not_reported"
+        ):
+            raise ValueError(
+                f"{prefix}: value and bound must both be not_reported, or neither"
+            )
         for val_col, low_col, high_col in schema["bounds"]:
             low = parsed.get(low_col)
             val = parsed.get(val_col)

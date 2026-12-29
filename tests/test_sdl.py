@@ -97,10 +97,52 @@ def test_sdl_shifting_bottleneck_when_prepare_expands(register):
 
     downstream = [
         sdl.BOTTLENECKS.index(name)
-        for name in ("characterise", "reagents", "reproducibility", "regulation")
+        for name in ("characterise", "reagents", "regulation")
     ]
     downstream_share = sdl.binding_shares(boosted.binding)[0, mat_idx, downstream].sum()
     assert np.isclose(downstream_share, 1.0)
+
+
+def test_sdl_binding_constraint_sets_throughput(register):
+    res = sdl.simulate(register, n=200)
+    stage = res.stage_capacity * res.uptime[..., None]
+    n, ny, nd = res.binding.shape
+    growth = np.asarray(res.inputs["reagent_ceiling_growth"])[:, None]
+    for d, dom in enumerate(sdl.DOMAINS):
+        reagents = res.inputs[f"reagent_ceiling_2026.{dom}"] * growth ** np.arange(ny)
+        regulation = np.full((n, ny), res.inputs[f"regulation_ceiling.{dom}"])
+        caps = np.concatenate(
+            [stage[:, :, d], reagents[..., None], regulation[..., None]], axis=-1
+        )
+        bound = np.take_along_axis(caps, res.binding[:, :, d, None].astype(int), -1)
+        np.testing.assert_allclose(res.raw_throughput[:, :, d], bound[..., 0], 1e-5)
+
+
+def test_hardware_boost_never_worsens_high_availability(register):
+    n = 60
+    inputs = {**causal.draw(register, n), "availability": 0.99}
+    boost = causal.HardwareBoost(availability_mult=np.full((n, len(sdl.YEARS)), 1.1))
+    plain = causal.simulate(register, n=n, inputs=inputs)
+    boosted = causal.simulate(register, n=n, inputs=inputs, hardware_boost=boost)
+    np.testing.assert_allclose(boosted.paid_hours, plain.paid_hours)
+
+
+@pytest.mark.parametrize(
+    "flags",
+    [
+        ["--no-feedback"],
+        ["--coupled", "--gate-test"],
+        ["--coupled", "--domain", "biology"],
+    ],
+)
+def test_sdl_cli_rejects_flags_that_would_be_ignored(flags):
+    with pytest.raises(SystemExit):
+        cli.main(["sdl", "--samples", "10", *flags])
+
+
+def test_sdl_needs_its_section():
+    with pytest.raises(ValueError, match="no sdl section"):
+        sdl.draw({"seed": 1}, 10)
 
 
 def test_coupled_feedback_off_matches_v1_and_delay_controls_effect(register):

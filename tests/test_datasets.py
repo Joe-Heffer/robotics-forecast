@@ -334,6 +334,12 @@ def test_sdl_datasets_coverage():
             "validation_level",
         ),
         (
+            "sdl_observations.csv",
+            "system,organisation,country,field,period,metric,value,unit,bound,validation_level,hardware_level,software_level,status,evidence_type,source_type,retrieved_on,note,source\n"
+            "s,o,US,chemistry,2026,lab_mtbi_hours,not_reported,hours,exact,E1,2,3,measured,peer_reviewed,primary,2026-12-29,,https://example.com\n",
+            "both be not_reported",
+        ),
+        (
             "sdl_economics.csv",
             "metric,region,sector,value,low,high,unit,period,status,source_type,retrieved_on,note,source\n"
             "m,us,mining,10,5,15,US$/hr,2026,guess,secondary,2026-12-29,,https://example.com\n",
