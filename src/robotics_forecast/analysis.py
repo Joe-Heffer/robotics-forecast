@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from . import causal
+from .assumptions import sample_distribution, values
 from .causal import COMPONENTS, LIMITS, MOBILE, REGIONS, TASKS, TYPES, YEARS, Loops
 
 MATERIAL_DISTANCE = 0.1  # smallest Kolmogorov-Smirnov distance that counts
@@ -203,15 +204,25 @@ def compare(register: dict[str, Any], n: int | None = None) -> list[Row]:
     return rows
 
 
+KEY_YEARS = (2027, 2030, 2035)
+MEASURES = ("shipments", "paid_hours", "us_cost", "mtbi")
+BINS = 20  # equal groups of runs used to measure an input's share of variance
+
+
 def outcomes(result: causal.Result) -> dict[str, np.ndarray]:
-    """The results used to rank inputs."""
+    """The results used to rank inputs: four measures in three years."""
     us = REGIONS.index("us")
+    hours = result.paid_hours[..., : len(MOBILE)].sum(axis=(2, 3))
+    measures = {
+        "shipments": result.humanoid_shipments,
+        "paid_hours": hours,
+        "us_cost": result.cost[:, :, us, 0, 0],
+        "mtbi": result.mtbi[:, :, 0, 0],
+    }
     return {
-        "shipments_2030": result.humanoid_shipments[:, 4],
-        "shipments_2035": result.humanoid_shipments[:, -1],
-        "paid_hours_2035": result.paid_hours[:, -1, :, : len(MOBILE)].sum(axis=(1, 2)),
-        "us_cost_2035": result.cost[:, -1, us, 0, 0],
-        "mtbi_2035": result.mtbi[:, -1, 0, 0],
+        f"{name}_{year}": sample[:, YEARS.index(year)]
+        for name, sample in measures.items()
+        for year in KEY_YEARS
     }
 
 
@@ -221,21 +232,175 @@ def _ranks(x: np.ndarray) -> np.ndarray:
     return ranks
 
 
+def _group(x: np.ndarray) -> np.ndarray:
+    """Group runs by value if there are few values, or into equal bins."""
+    found, index = np.unique(x, return_inverse=True)
+    if len(found) <= BINS:
+        return index
+    return (_ranks(x) * BINS / len(x)).astype(int)
+
+
+def variance_share(groups: np.ndarray, ranks: np.ndarray) -> float:
+    """Share of the variance in an outcome's rank that one input accounts for.
+
+    This is a first-order Sobol index on ranks: the average fall in variance if the
+    input were known. Grouping alone gives a small positive value by chance, which
+    is taken off.
+    """
+    size = np.bincount(groups)
+    means = np.bincount(groups, weights=ranks) / size
+    between = float(size @ (means - ranks.mean()) ** 2)
+    within = float(ranks.var() * len(ranks)) - between
+    noise = (len(size) - 1) * within / (len(ranks) - len(size))
+    return max(0.0, (between - noise) / (between + within))
+
+
+# Draws that are not in the causal section, and the register entry behind each.
+OTHER_DRAWS = {
+    "shipments_2026": ("humanoid", "shipped_q4_2026"),
+    "slump_year": ("humanoid", "slump"),
+    "section_232_year": ("causal", "section_232"),
+}
+
+
+def _uncertain(register: dict[str, Any], result: causal.Result):
+    """Name, status and draws of every uncertain input.
+
+    Yearly noise has a column for each year, which holds the total so far.
+    """
+    noise = result.inputs["noise"].copy()
+    noise[:, 0] = 0  # 2026 is observed
+    if register["causal"]["annual_log_sd"]["value"]:
+        status = register["causal"]["annual_log_sd"]["status"]
+        yield "annual_log_sd", status, np.cumsum(noise, axis=1)
+    for name, value in result.inputs.items():
+        if not isinstance(value, np.ndarray) or value.ndim != 1:
+            continue
+        section, root = OTHER_DRAWS.get(name, ("causal", name.split(".")[0]))
+        if root not in register[section]:
+            continue
+        label = f"{section}.{root}" if name in OTHER_DRAWS else name
+        yield label, register[section][root]["status"], value
+
+
 def sensitivity(register: dict[str, Any], result: causal.Result) -> list[Row]:
-    """Rank correlation of each uncertain input with each outcome."""
+    """Rank correlation and variance share of each uncertain input."""
     ranked = {k: _ranks(v) for k, v in outcomes(result).items()}
     rows = []
-    for name, value in result.inputs.items():
-        root = name.split(".")[0]
-        if root not in register["causal"] or not isinstance(value, np.ndarray):
+    for name, status, value in _uncertain(register, result):
+        if np.ptp(value) == 0:
             continue
-        ranks = _ranks(value)
-        row: Row = {"input": name, "status": register["causal"][root]["status"]}
+        columns = value.reshape(len(value), -1).T
+        prepared = [(_ranks(x), _group(x)) for x in columns]
+        row: Row = {"input": name, "status": status}
         for key, outcome in ranked.items():
+            year = int(key.rsplit("_", 1)[1])
+            index = YEARS.index(year) if len(prepared) > 1 else 0
+            ranks, groups = prepared[index]
             row[key] = float(np.corrcoef(ranks, outcome)[0, 1])
+            row[f"share_{key}"] = variance_share(groups, outcome)
         row["largest"] = max(abs(row[k]) for k in ranked)
         rows.append(row)
     return sorted(rows, key=lambda row: -row["largest"])
+
+
+def leading(rows: list[Row], year: int, top: int = 10, by: str = "mean") -> list[Row]:
+    """The guesses and estimates behind most variance in one year.
+
+    `by` is one measure, or the average of all four.
+    """
+    keys = [k for k in rows[0] if k.startswith("share_") and k.endswith(str(year))]
+    out = []
+    for row in rows:
+        if row["status"] == "measured":
+            continue
+        kept = {k.removeprefix("share_").removesuffix(f"_{year}"): row[k] for k in keys}
+        mean = sum(kept.values()) / len(kept)
+        out.append(
+            {"input": row["input"], "status": row["status"], "mean": mean, **kept}
+        )
+    return sorted(out, key=lambda row: -row[by])[:top]
+
+
+def unexplained(rows: list[Row], year: int) -> dict[str, float]:
+    """Variance left over: interactions between inputs, and yearly noise."""
+    keys = [k for k in rows[0] if k.startswith("share_") and k.endswith(str(year))]
+    return {
+        k.removeprefix("share_").removesuffix(f"_{year}"): 1 - sum(r[k] for r in rows)
+        for k in keys
+    }
+
+
+def _scaled(spec: Any, factor: float) -> Any:
+    if isinstance(spec, dict):
+        return {k: _scaled(v, factor) for k, v in spec.items()}
+    # A figure below 1 may be a share, so it stops there.
+    return min(spec * factor, 1.0) if spec < 1 else spec * factor
+
+
+def _fixed(spec: Any) -> bool:
+    if isinstance(spec, dict):
+        if "type" in spec or causal.is_distribution(spec):
+            return False
+        return all(_fixed(v) for v in spec.values())
+    return isinstance(spec, int | float)
+
+
+# A 10% change has no meaning for a switch, a set of dates or a set of shares.
+NOT_SCALED = {"section_232", "import_ban", "assembly_split", "certification_year"}
+
+
+def fixed_inputs(register: dict[str, Any], n: int = 2000) -> list[Row]:
+    """Effect of moving each fixed causal guess or estimate 10% up and down.
+
+    A fixed input has no variance, so the ranking above cannot show it. All entries
+    of a mapped input move together. Effects are ratios of medians, high to low.
+    """
+    rows = []
+    for name, entry in register["causal"].items():
+        spec = entry.get("value")
+        skip = entry["status"] == "measured" or name in NOT_SCALED
+        if skip or spec is None or not _fixed(spec):
+            continue
+        ends = [
+            outcomes(causal.simulate(register, n=n, overrides={name: _scaled(spec, x)}))
+            for x in (0.9, 1.1)
+        ]
+        row: Row = {"input": name, "status": entry["status"]}
+        for key in ends[0]:
+            low, high = (float(np.median(end[key])) for end in ends)
+            row[key] = high / low - 1
+        row["largest"] = max(abs(row[k]) for k in ends[0])
+        rows.append(row)
+    return sorted(rows, key=lambda row: -row["largest"])
+
+
+def trend_variance(register: dict[str, Any], year: int) -> list[Row]:
+    """What drives the trend line, as shares of the variance of log shipments."""
+    a = values(register, "humanoid")
+    ahead = year - YEARS[0]
+    rng = np.random.default_rng([register["seed"], 2])
+    q4 = sample_distribution({"type": "triangular", **a["shipped_q4_2026"]}, rng, 50000)
+    slump = a["slump"]
+    years = slump["last_year"] - slump["first_year"] + 1
+    passed = min(max(year - slump["first_year"] + 1, 0), years)
+    chance = slump["probability"] * passed / years
+    parts = {
+        "persistent_log_sd": (ahead * a["persistent_log_sd"]) ** 2,
+        "annual_log_sd": ahead * a["annual_log_sd"] ** 2,
+        "slump": chance * (1 - chance) * slump["log_drop"] ** 2,
+        "shipped_q4_2026": float(np.log(a["shipped_jan_sep_2026"] + q4).var()),
+    }
+    total = sum(parts.values())
+    rows = [
+        {
+            "input": f"humanoid.{name}",
+            "status": register["humanoid"][name]["status"],
+            "share": part / total,
+        }
+        for name, part in parts.items()
+    ]
+    return sorted(rows, key=lambda row: -row["share"])
 
 
 @dataclass

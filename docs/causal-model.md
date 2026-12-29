@@ -218,7 +218,7 @@ Humanoids sold for other uses also add to cumulative output, and may add to depl
 * The causal model with costs and supply limits only (`--supply-only`).
 * The full causal model.
 
-All are compared on the two [required outputs](#required-outputs). If the causal model cannot beat the trend line in backtests, use the trend line.
+All are compared on the two [required outputs](#required-outputs). If the causal model cannot beat the trend line in backtests, use the trend line. The [decision rule](decision-rule.md) sets the test, and `robotics-forecast tournament` applies it.
 
 ## Open questions
 
@@ -231,5 +231,5 @@ All are compared on the two [required outputs](#required-outputs). If the causal
 1. Agree this diagram. The working definitions are above.
 2. Source the dataset, including component supply, regional figures and wages. A first empirical foundation is in [`data/`](../data/README.md) ([empirical-data.md](empirical-data.md), [capability-benchmarks.md](capability-benchmarks.md)).
 3. Implement unit economics, then supply, demand and capability. A first version is done.
-4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis.
+4. Backtest on industrial robots, solar, batteries and drones. Run sensitivity analysis. A first version is [done](backtest-results.md).
 5. Write scenarios and ask for outside criticism.

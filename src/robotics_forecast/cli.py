@@ -9,7 +9,17 @@ from pathlib import Path
 
 import numpy as np
 
-from . import analysis, assumptions, baseline, causal, diff, scoring, site
+from . import (
+    analysis,
+    assumptions,
+    baseline,
+    causal,
+    diff,
+    history,
+    reports,
+    scoring,
+    site,
+)
 
 
 def simulate(path: Path | str = "assumptions.yaml") -> None:
@@ -31,6 +41,9 @@ def validate(
             assumptions_path, observations_path, stale_days=stale_days
         )
         causal.check(assumptions.load(assumptions_path))
+        folder = Path(assumptions_path).parent / "backtests"
+        if (folder / history.HISTORY).exists():
+            history.load_forecasts(history.load(folder), folder)
     except ValueError as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         raise SystemExit(1) from exc
@@ -182,17 +195,16 @@ def parity(path: Path | str, samples: int | None, policy: str | None) -> None:
         )
 
 
-def sensitivity(path: Path | str, samples: int | None, top: int) -> None:
+def sensitivity(
+    path: Path | str,
+    samples: int | None,
+    top: int,
+    fmt: str = "text",
+    by: str = "mean",
+    fixed: bool = False,
+) -> None:
     register = assumptions.load(path)
-    result = causal.simulate(register, n=samples)
-    print("Rank correlation of each uncertain input with the result")
-    names = list(analysis.outcomes(result))
-    print(f"{'input':<40}{'status':<11}" + "".join(f"{x:>17}" for x in names))
-    for row in analysis.sensitivity(register, result)[:top]:
-        print(
-            f"{row['input']:<40}{row['status']:<11}"
-            + "".join(f"{row[x]:>17.2f}" for x in names)
-        )
+    print(reports.sensitivity(register, samples, top, fmt, by, fixed))
 
 
 def fit(path: Path | str, samples: int | None) -> None:
@@ -215,7 +227,8 @@ def fit(path: Path | str, samples: int | None) -> None:
     print(f"\n{left} of {len(after.narrowed)} uncertain inputs are left as judgement.")
 
 
-def backtest(path: Path | str = "backtests/ifr_2022_forecast.csv") -> None:
+def backtest(path: Path | str) -> None:
+    """Errors in one published forecast."""
     rows = scoring.read_csv(path)
     for label, column in (
         ("IFR 2022 forecast", "forecast"),
@@ -307,7 +320,19 @@ def main(argv: list[str] | None = None) -> None:
             default=10_000 if name == "compare" else None,
         )
         if name == "sensitivity":
-            sub.add_argument("--top", type=_positive, default=15)
+            sub.add_argument("--top", type=_positive, default=10)
+            sub.add_argument(
+                "--by",
+                choices=("mean", *analysis.MEASURES),
+                default="mean",
+                help="Rank by one measure, or by the average of all four",
+            )
+            sub.add_argument(
+                "--fixed",
+                action="store_true",
+                help="Also move each fixed input by 10%% (takes about 20 seconds)",
+            )
+            sub.add_argument("--format", choices=reports.FORMATS, default="text")
         if name == "parity":
             sub.add_argument("--policy", help="Policy regime from the assumptions file")
 
@@ -353,14 +378,20 @@ def main(argv: list[str] | None = None) -> None:
         help="Output format",
     )
 
-    bt_parser = subparsers.add_parser(
-        "backtest", help="Report errors in past published forecasts"
-    )
-    bt_parser.add_argument(
-        "--file",
-        default="backtests/ifr_2022_forecast.csv",
-        help="Path to the backtest CSV file",
-    )
+    for name, text in (
+        ("backtest", "Test the rival models on past series"),
+        ("tournament", "Apply the decision rule, and compare runs to 2035"),
+    ):
+        sub = subparsers.add_parser(name, help=text)
+        sub.add_argument("--assumptions", default="assumptions.yaml")
+        sub.add_argument("--data", default="backtests", help="Folder of past series")
+        sub.add_argument("--format", choices=reports.FORMATS, default="text")
+        if name == "backtest":
+            sub.add_argument("--file", help="Only score one published forecast file")
+        else:
+            sub.add_argument(
+                "--samples", type=_positive, default=10_000, help="Forward runs"
+            )
 
     score_parser = subparsers.add_parser(
         "score", help="Compute Brier scores for resolved predictions"
@@ -400,7 +431,9 @@ def main(argv: list[str] | None = None) -> None:
         except ValueError as error:
             parser.error(str(error))
     elif args.command == "sensitivity":
-        sensitivity(args.assumptions, args.samples, args.top)
+        sensitivity(
+            args.assumptions, args.samples, args.top, args.format, args.by, args.fixed
+        )
     elif args.command == "fit":
         fit(args.assumptions, args.samples)
     elif args.command == "validate":
@@ -408,7 +441,14 @@ def main(argv: list[str] | None = None) -> None:
     elif args.command == "diff":
         run_diff(args.base, args.head, args.model, args.fmt)
     elif args.command == "backtest":
-        backtest(args.file)
+        if args.file:
+            backtest(args.file)
+        else:
+            register = assumptions.load(args.assumptions)
+            print(reports.backtest(register, args.data, args.format))
+    elif args.command == "tournament":
+        register = assumptions.load(args.assumptions)
+        print(reports.tournament(register, args.data, args.samples, args.format))
     elif args.command == "build-site":
         print(f"Wrote {site.build('.', args.out)}")
     else:
