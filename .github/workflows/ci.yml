@@ -79,7 +79,7 @@ jobs:
           run_bg "sdl --coupled" uv run --no-sync robotics-forecast sdl --coupled
           run_bg "compare" uv run --no-sync robotics-forecast compare
           run_bg "parity" uv run --no-sync robotics-forecast parity
-          run_bg "fit" uv run --no-sync robotics-forecast fit
+          run_bg "fit" uv run --no-sync robotics-forecast fit --format markdown
           run_bg "tournament" uv run --no-sync robotics-forecast tournament --format markdown
           run_bg "backtest" uv run --no-sync robotics-forecast backtest --format markdown
           run_bg "sensitivity --fixed" uv run --no-sync robotics-forecast sensitivity --fixed --format markdown
@@ -97,7 +97,7 @@ jobs:
           if [ "$failed" -eq 0 ]; then
             for i in "${!names[@]}"; do
               case "${names[$i]}" in
-                tournament|backtest|"sensitivity --fixed")
+                tournament|backtest|fit|"sensitivity --fixed")
                   cat "${logs[$i]}" >> "$GITHUB_STEP_SUMMARY"
                   echo >> "$GITHUB_STEP_SUMMARY"
                   ;;

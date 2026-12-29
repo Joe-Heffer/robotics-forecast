@@ -154,6 +154,9 @@ def test_filter_entries():
     assert set(measured) == {
         "humanoid.shipped_jan_sep_2026",
         "industrial.installed_2025",
+        "fit.installations_2025_china",
+        "fit.installations_2025_us",
+        "fit.installations_2025_europe",
     }
     ind = assumptions.filter_entries(reg, form_factor="industrial", region="global")
     assert set(ind) == {

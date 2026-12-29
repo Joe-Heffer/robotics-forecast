@@ -27,4 +27,4 @@ This rule was written on 29 December 2026 and committed before the backtest harn
 
 ## What it decides
 
-The rule names the best-supported kind of model for past series of each type. Issue 32 decides which model supplies the published forecasts. Until then the trend line does.
+The rule names the best-supported kind of model for past series of each type. The [decision record](decision-record.md) applies it, and says which model supplies the published forecasts.
