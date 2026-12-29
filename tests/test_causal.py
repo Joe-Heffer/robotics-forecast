@@ -211,7 +211,9 @@ def test_decoupling_bites_harder_than_an_import_ban(register):
         i = causal.REGIONS.index(region)
         assert both.v1_units[:, :, i].sum() < ban.v1_units[:, :, i].sum()
     named = causal.LIMITS.index("export_controls")
+    china = causal.REGIONS.index("china")
     assert (both.binding == named).any() and not (ban.binding == named).any()
+    assert not (both.binding[:, :, china] == named).any()
 
 
 def test_parity_reports_the_first_year(default):

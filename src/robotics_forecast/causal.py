@@ -218,7 +218,10 @@ def open_to_west(assembly, components, china_share, control, load, ordered):
     ).min(axis=1)
     west = np.arange(len(REGIONS)) != REGIONS.index("china")
     usable = np.where(control[:, 0] > 0, robots, np.inf)
-    scale = np.minimum(1, usable / assembly[:, west].sum(axis=1))
+    west_cap = assembly[:, west].sum(axis=1)
+    scale = np.minimum(
+        1, np.divide(usable, west_cap, out=np.ones_like(west_cap), where=west_cap > 0)
+    )
     return np.where(west, assembly * scale[:, None], assembly), scale < 1
 
 
@@ -563,11 +566,15 @@ def simulate(
             shipments = total[:, 0]
             tight = 2 + np.where(intensity[0] > 0, cover, 1).argmin(axis=1)
             scarce = allowed[:, 0] < 0.999
+            west = np.arange(nr) != REGIONS.index("china")
             factories = np.where(controlled, LIMITS.index("export_controls"), 1)
+            factories_region = np.where(
+                controlled[:, None] & west, LIMITS.index("export_controls"), 1
+            )
             limit = np.where(
                 scarce[:, None],
                 tight[:, None],
-                np.where(filled[:, :nr] < 0.999, factories[:, None], 0),
+                np.where(filled[:, :nr] < 0.999, factories_region, 0),
             )
             short = built[:, 0] < 0.999 * ordered[:, 0]
             limit_world = np.where(scarce, tight, np.where(short, factories, 0))
