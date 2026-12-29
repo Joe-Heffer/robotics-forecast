@@ -1,6 +1,15 @@
 name: Publish site
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "src/robotics_forecast/**"
+      - "assumptions.yaml"
+      - "data/**"
+      - "forecasts/**"
+      - "backtests/**"
+      - ".github/workflows/pages.yml"
   workflow_dispatch:
 
 permissions:

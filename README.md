@@ -21,8 +21,11 @@ uv run robotics-forecast diff old.yaml assumptions.yaml --model causal   # effec
 uv run robotics-forecast backtest   # test the rival models on past series
 uv run robotics-forecast tournament # apply the decision rule and compare runs to 2035
 uv run robotics-forecast score      # Brier scores for resolved predictions
+uv run robotics-forecast build-site # build the static website into _site/
 uv run pytest
 ```
+
+The live website is published from `main` at [joe-heffer.github.io/robotics-forecast](https://joe-heffer.github.io/robotics-forecast/).
 
 ## Layout
 

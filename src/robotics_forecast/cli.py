@@ -409,6 +409,11 @@ def main(argv: list[str] | None = None) -> None:
 
     site_parser = subparsers.add_parser("build-site", help="Build the static site")
     site_parser.add_argument("--out", default="_site", help="Output directory")
+    site_parser.add_argument(
+        "--samples",
+        type=_positive,
+        help="Override causal sample count when building the site",
+    )
 
     args = parser.parse_args(argv)
     if args.command == "simulate":
@@ -450,6 +455,6 @@ def main(argv: list[str] | None = None) -> None:
         register = assumptions.load(args.assumptions)
         print(reports.tournament(register, args.data, args.samples, args.format))
     elif args.command == "build-site":
-        print(f"Wrote {site.build('.', args.out)}")
+        print(f"Wrote {site.build('.', args.out, causal_samples=args.samples)}")
     else:
         score(args.predictions, args.resolutions)

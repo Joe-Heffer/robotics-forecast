@@ -1,20 +1,134 @@
-"""Build the static site from the repository's data. No JavaScript is needed."""
+"""Build the static site from the repository's data. Works without JavaScript."""
 
+import csv
+import json
 import math
 import re
 from html import escape
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
-from . import assumptions, baseline, scoring
+from . import analysis, assumptions, baseline, causal, scoring
 
 REPO = "https://github.com/Joe-Heffer/robotics-forecast"
-W, H, LEFT, RIGHT, TOP, BOTTOM = 720, 340, 70, 20, 16, 34
+SITE_URL = "https://joe-heffer.github.io/robotics-forecast/"
+
+# Chart geometry (wide & compact variants)
+W, H, LEFT, RIGHT, TOP, BOTTOM = 720, 320, 66, 22, 18, 34
+WC, HC, LEFTC, RIGHTC, TOPC, BOTTOMC = 540, 270, 58, 18, 18, 32
+
+URL_RE = re.compile(r"(https?://\S+)")
+
+LIMIT_META = [
+    ("demand", "Demand", "lim-demand"),
+    ("assembly", "Assembly", "lim-assembly"),
+    ("reducers", "Reducers", "lim-reducers"),
+    ("roller_screws", "Roller screws", "lim-roller_screws"),
+    ("hands", "Hands", "lim-hands"),
+    ("export_controls", "Export controls", "lim-export_controls"),
+]
+
+LOOP_CASES = [
+    (
+        "default",
+        "Default causal V1",
+        "Data, cost, AI progress, supply limits and a random slump.",
+    ),
+    (
+        "no supply limits",
+        "No supply limits",
+        "Removes factory assembly, component and export-control caps.",
+    ),
+    (
+        "no cost loop",
+        "No cost loop",
+        "Turns off Wright’s law learning; unit cost stays at 2026 levels.",
+    ),
+    (
+        "supply only",
+        "Supply only",
+        "Costs and supply limits only; capability held at 2026.",
+    ),
+    (
+        "no data loop",
+        "No data loop",
+        "Turns off deployment-data feedback into reliability.",
+    ),
+    (
+        "capital loop",
+        "Capital loop",
+        "Funding responds to shipment surprises instead of one random slump.",
+    ),
+    (
+        "no slump",
+        "No slump",
+        "Holds funding constant at 2026 levels across the decade.",
+    ),
+]
+
+TASK_LABELS = {
+    "tote_handling": "Tote handling",
+    "palletising": "Palletising",
+    "machine_tending": "Machine tending",
+    "kitting_assembly": "Kitting & assembly",
+}
+
+REGION_LABELS = {
+    "china": "China",
+    "us": "US",
+    "europe": "Europe",
+}
+
+TYPE_LABELS = {
+    "humanoid": "Humanoid",
+    "mobile_manipulator": "Mobile manipulator",
+}
+
+SENS_METRICS = [
+    ("shipments_2035", "Humanoid shipments (2035)"),
+    ("paid_hours_2035", "Paid hours (2035)"),
+    ("us_cost_2035", "US cost/hr (2035)"),
+    ("mtbi_2035", "MTBI (2035)"),
+]
+
+DATASETS = [
+    (
+        "observations.csv",
+        "Headline anchor time series linked from assumptions.yaml",
+        "docs/empirical-data.md",
+    ),
+    (
+        "labor_market.csv",
+        "Regional loaded wages, shift hours, task-cluster workers and payback notes",
+        "docs/empirical-data.md",
+    ),
+    (
+        "deployments.csv",
+        "Harmonised deployments across industrial, cobot, AMR, mobile and humanoid",
+        "docs/empirical-data.md",
+    ),
+    (
+        "component_bom.csv",
+        "Component BOM costs, Wright’s law ranges and substitution penalties",
+        "docs/empirical-data.md",
+    ),
+    (
+        "supply_chain_capacity.csv",
+        "Component capacity, humanoid-equivalent ceilings, shares and lead times",
+        "docs/empirical-data.md",
+    ),
+    (
+        "capability_benchmarks.csv",
+        "Lab evals, pilots and 2022–2026 MTBI/intervention anchors",
+        "docs/capability-benchmarks.md",
+    ),
+]
 
 
-def _quantiles(paths):
-    return {y: np.percentile(s, [10, 50, 90]) for y, s in paths.items()}
+def _attr(value: object) -> str:
+    return escape(str(value), quote=True)
 
 
 def _text(value: str) -> str:
@@ -25,223 +139,1454 @@ def _text(value: str) -> str:
 
 def _num(thousands: float) -> str:
     """Format a figure held in thousands, to three significant figures."""
-    value = thousands * 1000
-    if value >= 1e6:
+    value = float(thousands) * 1000
+    if not math.isfinite(value):
+        return "—"
+    if value == 0:
+        return "0"
+    if abs(value) >= 1e6:
         return f"{value / 1e6:.3g} million"
     return f"{int(float(f'{value:.3g}')):,}"
 
 
-def _table(caption, headers, rows, numeric=()):
-    def cells(row):
+def _num_short(thousands: float) -> str:
+    """Compact label for SVG axes and KPI sub-labels."""
+    value = float(thousands) * 1000
+    if not math.isfinite(value):
+        return "—"
+    if value == 0:
+        return "0"
+    if abs(value) >= 1e6:
+        return f"{value / 1e6:.3g}M"
+    if abs(value) >= 1e3:
+        return f"{value / 1e3:.3g}k"
+    return f"{value:.0f}"
+
+
+def _fmt_hours_m(millions: float) -> str:
+    if not math.isfinite(millions):
+        return "—"
+    if millions >= 1000:
+        return f"{millions / 1000:.2g} billion"
+    if millions >= 10:
+        return f"{millions:,.0f}M"
+    return f"{millions:.1f}M"
+
+
+def _fmt_usd(val: float) -> str:
+    if not math.isfinite(val):
+        return "—"
+    if val >= 1000:
+        return f"${val:,.0f}"
+    if val >= 100:
+        return f"${val:.0f}"
+    return f"${val:.2f}"
+
+
+def _fmt_num_auto(val: float) -> str:
+    if not math.isfinite(val):
+        return "—"
+    if val >= 100:
+        return f"{val:,.0f}"
+    if val >= 10:
+        return f"{val:.1f}"
+    return f"{val:.2f}"
+
+
+def _fmt_raw_count(raw: float) -> str:
+    """Format an unscaled robot count (such as backtest CSV values)."""
+    return f"{int(round(float(raw))):,}"
+
+
+def _fmt_ks(val: float) -> str:
+    """Show 3 decimals just below 0.10 so rounding matches the materiality tag."""
+    if 0.095 <= val < analysis.MATERIAL_DISTANCE:
+        return f"{val:.3f}"
+    return f"{val:.2f}"
+
+
+def _clean_linear_max(max_val: float) -> tuple[float, list[float]]:
+    """Choose a clean upper axis bound and 4–6 evenly spaced ticks >= max_val."""
+    if max_val <= 0:
+        return 100.0, [0, 25, 50, 75, 100]
+    raw_step = max_val / 5.0
+    mag = 10 ** math.floor(math.log10(raw_step))
+    norm = raw_step / mag
+    if norm <= 1:
+        step = mag
+    elif norm <= 1.5:
+        step = 1.5 * mag
+    elif norm <= 2:
+        step = 2 * mag
+    elif norm <= 2.5:
+        step = 2.5 * mag
+    elif norm <= 3:
+        step = 3 * mag
+    elif norm <= 5:
+        step = 5 * mag
+    else:
+        step = 10 * mag
+    count = max(4, math.ceil(max_val / step))
+    top = count * step
+    return top, [i * step for i in range(count + 1)]
+
+
+def _linkify_sources(source: str, fallback_label: str) -> str:
+    """Turn single or labelled multi-URL source strings into valid HTML links."""
+    matches = list(URL_RE.finditer(source))
+    if not matches:
+        return ""
+    parts: list[str] = []
+    pos = 0
+    for idx, match in enumerate(matches):
+        url = match.group(1).rstrip(".,;)")
+        prefix = source[pos : match.start()].strip(" ;,")
+        label = prefix.rstrip(":").strip()
+        if not label:
+            label = f"Source {idx + 1}" if len(matches) > 1 else fallback_label
+        parts.append(
+            f'<a href="{_attr(url)}" target="_blank" rel="noopener noreferrer">'
+            f"{escape(label)}</a>"
+        )
+        pos = match.end()
+    return f'<span class="source-links">Sources: {" · ".join(parts)}</span>'
+
+
+def _format_assumption_value(entry: dict[str, Any]) -> str:
+    """Render an assumption value or distribution compactly and clearly."""
+    if "distribution" in entry:
+        spec = entry["distribution"]
+        t = spec["type"]
+        if t == "triangular":
+            return f"tri ({spec['low']} / {spec['mode']} / {spec['high']})"
+        if t == "lognormal":
+            if "median" in spec:
+                return f"lognorm (med {spec['median']}, σ {spec['log_sd']})"
+            return f"lognorm (μ {spec['log_mean']}, σ {spec['log_sd']})"
+        if t == "normal":
+            return f"norm (μ {spec['mean']}, σ {spec['sd']})"
+        if t == "beta":
+            return f"beta (α {spec['alpha']}, β {spec['beta']})"
+        params = ", ".join(f"{k}={v}" for k, v in spec.items() if k != "type")
+        return f"{t}({params})"
+    val = entry["value"]
+    if isinstance(val, dict):
+        keys = set(val)
+        if keys == {"p10", "p90"}:
+            return f"lognorm p10–p90: {val['p10']:g}–{val['p90']:g}"
+        if keys == {"low", "mode", "high"}:
+            return f"tri: {val['low']:g} / {val['mode']:g} / {val['high']:g}"
+        items = []
+        for k, v in val.items():
+            if isinstance(v, dict):
+                inner = ", ".join(f"{ik}: {iv}" for ik, iv in v.items())
+                items.append(f"{k}: ({inner})")
+            else:
+                items.append(f"{k}: {v}")
+        return "; ".join(items)
+    return str(val)
+
+
+def _quantiles_dict(paths: dict[int, np.ndarray]) -> dict[int, np.ndarray]:
+    return {y: np.percentile(s, [10, 50, 90]) for y, s in paths.items()}
+
+
+def _causal_quantiles_dict(
+    sample: np.ndarray, years: tuple[int, ...] = causal.YEARS
+) -> dict[int, np.ndarray]:
+    low, mid, high = analysis.quantiles(sample)
+    return {
+        year: np.array([float(low[i]), float(mid[i]), float(high[i])])
+        for i, year in enumerate(years)
+    }
+
+
+def _table(
+    caption: str,
+    headers: list[str],
+    rows: list[tuple[Any, ...]],
+    numeric: tuple[int, ...] = (),
+    tbody_id: str | None = None,
+    row_attrs: list[str] | None = None,
+    data_labels: list[str] | None = None,
+) -> str:
+    def cells(row: tuple[Any, ...]) -> str:
         out = f'<th scope="row">{row[0]}</th>'
         for i, cell in enumerate(row[1:], 1):
-            out += f"<td{' class=n' if i in numeric else ''}>{cell}</td>"
+            cls = ' class="n"' if i in numeric else ""
+            dl = (
+                f' data-label="{_attr(data_labels[i])}"'
+                if data_labels and i < len(data_labels)
+                else ""
+            )
+            out += f"<td{cls}{dl}>{cell}</td>"
         return out
 
-    head = "".join(f'<th scope="col">{h}</th>' for h in headers)
-    body = "".join(f"<tr>{cells(r)}</tr>" for r in rows)
+    head = "".join(
+        f'<th scope="col" class="n">{h}</th>'
+        if i in numeric
+        else f'<th scope="col">{h}</th>'
+        for i, h in enumerate(headers)
+    )
+    body_parts = []
+    for idx, r in enumerate(rows):
+        attr = f" {row_attrs[idx]}" if row_attrs else ""
+        body_parts.append(f"<tr{attr}>{cells(r)}</tr>")
+    tid = f' id="{_attr(tbody_id)}"' if tbody_id else ""
     return (
-        f'<div class="scroll" tabindex="0" role="region" aria-label="{caption}">'
+        f'<div class="scroll" tabindex="0" role="region" aria-label="{_attr(caption)}">'
         f"<table><caption>{caption}</caption><thead><tr>{head}</tr></thead>"
-        f"<tbody>{body}</tbody></table></div>"
+        f"<tbody{tid}>{''.join(body_parts)}</tbody></table></div>"
     )
 
 
 class Chart:
-    """A small SVG chart with years across and thousands of robots up."""
+    """Reusable SVG line/band chart."""
 
-    def __init__(self, years, ticks, log=False):
-        self.years, self.ticks, self.log = years, ticks, log
+    def __init__(
+        self,
+        years: list[int],
+        ticks: list[float],
+        log: bool = False,
+        fmt=_num_short,
+        compact: bool = False,
+    ):
+        self.years = years
+        self.ticks = ticks
+        self.log = log
+        self.fmt = fmt
+        if compact:
+            self.w, self.h, self.left, self.right, self.top, self.bottom = (
+                WC,
+                HC,
+                LEFTC,
+                RIGHTC,
+                TOPC,
+                BOTTOMC,
+            )
+        else:
+            self.w, self.h, self.left, self.right, self.top, self.bottom = (
+                W,
+                H,
+                LEFT,
+                RIGHT,
+                TOP,
+                BOTTOM,
+            )
 
-    def x(self, year):
+    def x(self, year: int) -> float:
         first, last = self.years[0], self.years[-1]
-        return LEFT + 12 + (year - first) / (last - first) * (W - LEFT - RIGHT - 24)
+        span = max(1, last - first)
+        return (
+            self.left
+            + 12
+            + (year - first) / span * (self.w - self.left - self.right - 24)
+        )
 
-    def y(self, value):
+    def y(self, value: float) -> float:
         f = math.log if self.log else float
         low, high = f(self.ticks[0]), f(self.ticks[-1])
-        return H - BOTTOM - (f(value) - low) / (high - low) * (H - TOP - BOTTOM)
+        return (
+            self.h
+            - self.bottom
+            - (f(value) - low) / (high - low) * (self.h - self.top - self.bottom)
+        )
 
-    def line(self, points, css):
+    def line(self, points: list[tuple[int, float]], css: str) -> str:
         path = " ".join(f"{self.x(a):.1f},{self.y(b):.1f}" for a, b in points)
         return f'<polyline class="line {css}" points="{path}"/>'
 
-    def dots(self, points, css, label):
-        return "".join(
-            f'<g><circle class="hit" cx="{self.x(a):.1f}" cy="{self.y(b):.1f}" r="12"/>'
-            f'<circle class="dot {css}" cx="{self.x(a):.1f}" cy="{self.y(b):.1f}" '
-            f'r="4.5"/><title>{a}, {label}: {_num(b)}</title></g>'
-            for a, b in points
-        )
+    def dots(
+        self, points: list[tuple[int, float]], css: str, label: str, fmt=None
+    ) -> str:
+        formatter = fmt or self.fmt
+        out = []
+        for a, b in points:
+            tip = f"{a} · {label}: {formatter(b)}"
+            cx, cy = self.x(a), self.y(b)
+            out.append(
+                f"<g>"
+                f'<circle class="hit" cx="{cx:.1f}" cy="{cy:.1f}" r="11" '
+                f'tabindex="0" data-tip="{_attr(tip)}"/>'
+                f'<circle class="dot {css}" cx="{cx:.1f}" cy="{cy:.1f}" r="3.8"/>'
+                f"<title>{escape(tip)}</title></g>"
+            )
+        return "".join(out)
 
-    def band(self, quantiles):
-        upper = [(y, q[2]) for y, q in quantiles.items()]
-        lower = [(y, q[0]) for y, q in quantiles.items()][::-1]
+    def band(self, quantiles: dict[int, np.ndarray], css: str = "") -> str:
+        upper = [(y, float(q[2])) for y, q in quantiles.items()]
+        lower = [(y, float(q[0])) for y, q in quantiles.items()][::-1]
         path = " ".join(f"{self.x(a):.1f},{self.y(b):.1f}" for a, b in upper + lower)
-        return f'<polygon class="band" points="{path}"/>'
+        cls = f"band {css}".strip()
+        return f'<polygon class="{cls}" points="{path}"/>'
 
-    def svg(self, name, description, marks):
-        grid = "".join(
-            f'<line class="grid" x1="{LEFT}" x2="{W - RIGHT}" y1="{self.y(t):.1f}" '
-            f'y2="{self.y(t):.1f}"/><text x="{LEFT - 8}" y="{self.y(t) + 4:.1f}" '
-            f'text-anchor="end">{_num(t)}</text>'
-            for t in self.ticks
-        )
-        step = 2 if len(self.years) > 11 else 1
+    def svg(
+        self, name: str, description: str, marks: str, year_step: int | None = None
+    ):
+        grid = []
+        for idx, t in enumerate(self.ticks):
+            gy = self.y(t)
+            cls = "grid-zero" if (not self.log and idx == 0 and t == 0) else "grid"
+            grid.append(
+                f'<line class="{cls}" x1="{self.left}" x2="{self.w - self.right}" '
+                f'y1="{gy:.1f}" y2="{gy:.1f}"/>'
+                f'<text x="{self.left - 8}" y="{gy + 4:.1f}" text-anchor="end">'
+                f"{escape(self.fmt(t))}</text>"
+            )
+        step = year_step or (2 if len(self.years) > 11 else 1)
+        shown = list(self.years[::step])
+        if self.years[-1] not in shown:
+            if step > 1 and shown and (self.years[-1] - shown[-1]) < step:
+                shown[-1] = self.years[-1]
+            else:
+                shown.append(self.years[-1])
         axis = "".join(
-            f'<text x="{self.x(y):.1f}" y="{H - 10}" text-anchor="middle">{y}</text>'
-            for y in self.years[::step]
+            f'<text x="{self.x(y):.1f}" y="{self.h - 10}" text-anchor="middle">'
+            f"{y}</text>"
+            for y in shown
         )
         return (
-            f'<div class="scroll" tabindex="0" role="region" aria-label="{name} chart">'
-            f'<svg viewBox="0 0 {W} {H}" role="group" aria-label="{name}. '
-            f'{description}">{grid}{axis}{marks}</svg></div>'
+            f'<div class="scroll" tabindex="0" role="region" '
+            f'aria-label="{_attr(name)} chart">'
+            f'<svg viewBox="0 0 {self.w} {self.h}" role="group" '
+            f'aria-label="{_attr(name)}. {_attr(description)}">'
+            f"{''.join(grid)}{axis}{marks}</svg></div>"
         )
 
 
-def _legend(*items):
+def _legend(*items: tuple[str, str]) -> str:
     keys = "".join(f'<li><span class="key {c}"></span>{t}</li>' for c, t in items)
     return f'<ul class="legend">{keys}</ul>'
 
 
-def _fan(name, description, chart, quantiles, observed, note):
-    medians = [(y, q[1]) for y, q in quantiles.items()]
-    marks = chart.band(quantiles) + chart.line(medians, "s1")
-    marks += chart.dots(medians, "s1", "baseline median")
-    legend = [("s1", "Baseline median"), ("range", "80% range")]
-    if observed:
-        if len(observed) > 1:
-            marks += chart.line(observed, "s2")
-        marks += chart.dots(observed, "s2", "observed")
-        legend.insert(0, ("s2", "Observed"))
-    rows = [(y, _num(q[0]), _num(q[1]), _num(q[2])) for y, q in quantiles.items()]
+def _humanoid_chart_block(
+    humanoid_base: dict[int, np.ndarray],
+    humanoid_causal: dict[int, np.ndarray],
+    past_humanoid: list[tuple[int, float]],
+) -> str:
+    first_year = past_humanoid[0][0] if past_humanoid else min(humanoid_base)
+    years = list(range(first_year, max(humanoid_base) + 1))
+    chart = Chart(years, [10, 100, 1000, 10000], log=True, fmt=_num_short)
+
+    base_med = [(y, float(q[1])) for y, q in humanoid_base.items()]
+    causal_med = [(y, float(q[1])) for y, q in humanoid_causal.items()]
+
+    marks = chart.band(humanoid_base, "") + chart.band(humanoid_causal, "s2")
+    marks += chart.line(base_med, "s1") + chart.line(causal_med, "s2")
+    marks += chart.dots(base_med, "s1", "baseline median", _num)
+    marks += chart.dots(causal_med, "s2", "causal V1 median", _num)
+
+    legend = [
+        ("s3", "Observed"),
+        ("s1", "Baseline median"),
+        ("range-s1", "Baseline 80%"),
+        ("s2", "Causal V1 median"),
+        ("range-s2", "Causal V1 80%"),
+    ]
+    if past_humanoid:
+        if len(past_humanoid) > 1:
+            marks += chart.line(past_humanoid, "s3")
+        marks += chart.dots(past_humanoid, "s3", "observed (approx.)", _num)
+
+    rows = [
+        (
+            y,
+            _num(humanoid_base[y][0]),
+            _num(humanoid_base[y][1]),
+            _num(humanoid_base[y][2]),
+            _num(humanoid_causal[y][0]) if y in humanoid_causal else "—",
+            _num(humanoid_causal[y][1]) if y in humanoid_causal else "—",
+            _num(humanoid_causal[y][2]) if y in humanoid_causal else "—",
+        )
+        for y in sorted(humanoid_base)
+    ]
+    name = "Humanoid shipments a year"
+    svg_html = chart.svg(
+        name, "Baseline and causal V1 forecasts to 2035 on a log scale", marks
+    )
     return (
-        f"<figure>{_legend(*legend)}{chart.svg(name, description, marks)}"
-        f"<figcaption>{note}</figcaption></figure>"
-        f"<details><summary>{name}: data table</summary>"
+        '<div class="chart-card">'
+        f'<h3 class="chart-title" style="margin-top:0">{name}</h3>'
+        '<p class="chart-sub">All uses worldwide, logarithmic scale (each gridline is '
+        "10× the one below)</p>"
+        f"<figure>{_legend(*legend)}{svg_html}"
+        "<figcaption>Supply limits compress the upper tail of the causal model "
+        "relative to the trend-line baseline. That is a disagreement between models, "
+        "not proof that the causal model is more accurate. The 2025 observation is "
+        "approximate; 2026 combines Counterpoint’s Jan–Sep floor with a Q4 "
+        "guess.</figcaption></figure>"
+        "<details><summary>Humanoid shipments: data table</summary>"
         + _table(
-            f"{name}, baseline forecast",
+            "Humanoid shipments a year, baseline and causal V1",
+            [
+                "Year",
+                "Base p10",
+                "Base p50",
+                "Base p90",
+                "Causal p10",
+                "Causal p50",
+                "Causal p90",
+            ],
+            rows,
+            (1, 2, 3, 4, 5, 6),
+        )
+        + "</details></div>"
+    )
+
+
+def _industrial_chart_block(
+    industrial: dict[int, np.ndarray],
+    past_industrial: list[tuple[int, float]],
+) -> str:
+    years = list(range(past_industrial[0][0], max(industrial) + 1))
+    max_p90 = max(float(q[2]) for q in industrial.values())
+    _, ticks = _clean_linear_max(max_p90)
+    chart = Chart(years, ticks, log=False, fmt=_num_short)
+
+    medians = [(y, float(q[1])) for y, q in industrial.items()]
+    marks = chart.band(industrial, "") + chart.line(medians, "s1")
+    marks += chart.dots(medians, "s1", "baseline median", _num)
+    if past_industrial:
+        marks += chart.line(past_industrial, "s3")
+        marks += chart.dots(past_industrial, "s3", "observed (IFR)", _num)
+
+    rows = [
+        (y, _num(q[0]), _num(q[1]), _num(q[2])) for y, q in sorted(industrial.items())
+    ]
+    name = "Industrial robot installations a year"
+    ind_legend = _legend(
+        ("s3", "Observed (IFR)"),
+        ("s1", "Baseline median"),
+        ("range-s1", "80% range"),
+    )
+    ind_svg = chart.svg(name, "Observed 2016–2025 and baseline to 2035", marks)
+    return (
+        '<div class="chart-card">'
+        f'<h3 class="chart-title" style="margin-top:0">{name}</h3>'
+        '<p class="chart-sub">Mature market benchmark, IFR definition, linear scale '
+        f"(axis extends to {_num(ticks[-1])} to cover the 2035 90th percentile)</p>"
+        f"<figure>{ind_legend}{ind_svg}"
+        "<figcaption>Observed figures from 2016 to 2020 are rounded. The IFR’s own "
+        "forecast stops at 2029; later years extrapolate the baseline. Do not add "
+        "industrial installations and humanoid shipments together—they can "
+        "overlap.</figcaption>"
+        "</figure>"
+        "<details><summary>Industrial installations: data table</summary>"
+        + _table(
+            "Industrial installations a year, baseline forecast to 2035",
             ["Year", "10th percentile", "Median", "90th percentile"],
             rows,
             (1, 2, 3),
         )
-        + "</details>"
+        + "</details></div>"
     )
 
 
-def _predictions(predictions, resolutions):
-    latest = {}
+def _causal_north_star_blocks(result: causal.Result, register: dict[str, Any]) -> str:
+    years = list(causal.YEARS)
+    mobile = len(causal.MOBILE)
+
+    # 1. Paid autonomous robot-hours (million hours/year)
+    paid_sample = result.paid_hours[..., :mobile].sum(axis=(2, 3))
+    paid_q = _causal_quantiles_dict(paid_sample)
+    max_paid = max(float(q[2]) for q in paid_q.values())
+    _, paid_ticks = _clean_linear_max(max_paid)
+    paid_chart = Chart(
+        years,
+        paid_ticks,
+        fmt=lambda v: f"{v:,.0f}M" if v > 0 else "0",
+        compact=True,
+    )
+    paid_med = [(y, float(q[1])) for y, q in paid_q.items()]
+    paid_marks = paid_chart.band(paid_q, "s2") + paid_chart.line(paid_med, "s2")
+    paid_marks += paid_chart.dots(paid_med, "s2", "paid hours median", _fmt_hours_m)
+
+    paid_svg = paid_chart.svg(
+        "Paid autonomous robot-hours",
+        "Causal V1 forecast 2026 to 2035",
+        paid_marks,
+        year_step=3,
+    )
+    paid_card = (
+        '<div class="chart-card">'
+        '<h3 class="chart-title" style="margin-top:0">Paid autonomous robot-hours</h3>'
+        '<p class="chart-sub">Mobile robots in China, US &amp; Europe '
+        "(million hrs/yr)</p>"
+        f"<figure>{_legend(('s2', 'Causal V1 median'), ('range-s2', '80% range'))}"
+        f"{paid_svg}"
+        "<figcaption>Strips out R&amp;D units, demos, subsidies and teleoperation. "
+        f"Median reaches {_fmt_hours_m(paid_q[2035][1])} hours in 2035.</figcaption>"
+        "</figure></div>"
+    )
+
+    # 2. US cost per useful hour vs US loaded wage (humanoid tote handling)
+    us_idx = causal.REGIONS.index("us")
+    cost_sample = result.cost[:, :, us_idx, 0, 0]
+    cost_q = _causal_quantiles_dict(cost_sample)
+    us_wage_2026 = float(register["causal"]["wage"]["value"]["us"])
+    us_wage_g = float(register["causal"]["wage_growth"]["value"]["us"])
+    wage_pts = [(y, us_wage_2026 * (1 + us_wage_g) ** (y - 2026)) for y in years]
+    max_cost = max(
+        max(float(q[2]) for q in cost_q.values()),
+        max(v for _, v in wage_pts),
+    )
+    # Cap outlier 2026 cost axis so the parity crossing stays legible
+    axis_cap = min(max_cost, max(160.0, wage_pts[-1][1] * 3.0))
+    _, cost_ticks = _clean_linear_max(axis_cap)
+    top_tick = cost_ticks[-1]
+
+    clipped_q = {y: np.clip(q, 0, top_tick) for y, q in cost_q.items()}
+    cost_med_clipped = [(y, min(float(q[1]), top_tick)) for y, q in cost_q.items()]
+    cost_chart = Chart(
+        years,
+        cost_ticks,
+        fmt=lambda v: f"${v:,.0f}",
+        compact=True,
+    )
+    cost_marks = cost_chart.band(clipped_q, "s2")
+    cost_marks += cost_chart.line(wage_pts, "s4")
+    cost_marks += cost_chart.line(cost_med_clipped, "s2")
+    cost_marks += cost_chart.dots(
+        [(y, float(q[1])) for y, q in cost_q.items() if float(q[1]) <= top_tick],
+        "s2",
+        "cost/useful hr median",
+        _fmt_usd,
+    )
+    wy = cost_chart.y(wage_pts[-1][1])
+    cost_marks += (
+        f'<text class="ref-label" x="{cost_chart.x(2035):.1f}" y="{wy - 6:.1f}" '
+        f'text-anchor="end">US wage ({_fmt_usd(wage_pts[-1][1])}/hr)</text>'
+    )
+    clipped_note = (
+        f" The 2026–2027 upper range above ${top_tick:,.0f}/hr is clipped for "
+        "readability."
+        if max_cost > top_tick
+        else ""
+    )
+
+    cost_legend = _legend(
+        ("s2", "Cost/hr median"),
+        ("range-s2", "80% range"),
+        ("dash", "US loaded wage"),
+    )
+    cost_svg = cost_chart.svg(
+        "US cost per useful hour", "Humanoid cost vs US wage", cost_marks, year_step=3
+    )
+    cost_card = (
+        '<div class="chart-card">'
+        '<h3 class="chart-title" style="margin-top:0">'
+        "US cost per useful hour vs. wage</h3>"
+        '<p class="chart-sub">Humanoid tote handling, constant 2026 US$/hr</p>'
+        f"<figure>{cost_legend}{cost_svg}"
+        f"<figcaption>Compares robot cost per human-equivalent hour against a "
+        f"{_fmt_usd(us_wage_2026)}/hr US loaded wage growing {us_wage_g:.0%}/yr."
+        f"{clipped_note}"
+        "</figcaption></figure></div>"
+    )
+
+    # 3. North Star snapshot table (2026, 2030, 2035)
+    mtbi = result.mtbi[:, :, 0, 0]
+    h95 = mtbi * causal.H95_FACTOR
+    sup = result.supervision[:, :, 0, 0]
+    prod = result.production_cost[:, :, 0]
+    ceil = analysis.component_ceiling(result)
+
+    def snap_row(label: str, sample: np.ndarray, fmt) -> tuple[str, ...]:
+        qs = analysis.quantiles(sample)
+        cells: list[str] = [label]
+        for yi in (0, 4, 9):
+            cells.append(
+                f"{fmt(qs[1, yi])}"
+                f'<span class="muted-note">{fmt(qs[0, yi])} – {fmt(qs[2, yi])}</span>'
+            )
+        return tuple(cells)
+
+    snap_rows = [
+        snap_row("Paid autonomous hours (mobile, V1)", paid_sample, _fmt_hours_m),
+        snap_row("MTBI, hrs (humanoid totes)", mtbi, _fmt_num_auto),
+        snap_row("H95 unattended horizon, hrs", h95, _fmt_num_auto),
+        snap_row("Supervision, min / operating hr", sup, lambda v: f"{v:.1f}"),
+        snap_row("Humanoid production cost (China)", prod, _fmt_usd),
+        snap_row("Component ceiling (humanoid eq./yr)", ceil, _num),
+    ]
+    snap_table = _table(
+        "Causal model V1 North Star snapshot (median, with 10%–90% range)",
+        ["Metric", "2026", "2030", "2035"],
+        snap_rows,
+        (1, 2, 3),
+    )
+
+    return f'<div class="two-col">{paid_card}{cost_card}</div>{snap_table}'
+
+
+def _causal_diagram() -> str:
+    """Hand-crafted SVG matching the causal graph in docs/causal-model.md."""
+    return """<div class="chart-card">
+<h3 class="chart-title" style="margin-top:0">Causal model V1 architecture</h3>
+<p class="chart-sub">Solid lines show forward drivers; dashed teal lines show feedback
+loops from deployment.</p>
+<div class="scroll" tabindex="0" role="region" aria-label="Causal model feedback
+diagram">
+<svg class="diagram" viewBox="0 0 820 306" role="img" aria-label="Causal diagram
+linking AI progress, deployment data, capability MTBI, cost per useful hour, V1
+demand, supply limits, capital, policy, and total humanoid shipments.">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6"
+    markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--slate)"/>
+    </marker>
+    <marker id="arr-loop" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6"
+    markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--causal)"/>
+    </marker>
+  </defs>
+  <!-- Forward edges -->
+  <path class="diagram-edge" d="M 145 45 L 185 45" marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 325 45 L 365 45" marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 505 45 L 545 45" marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 615 70 L 615 110" marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 685 135 L 712 135" marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 80 110 L 80 70" marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 145 135 L 185 135" marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 255 160 L 255 178 L 565 178 L 565 160"
+  marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 505 135 L 545 135" marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 435 110 L 435 90 L 585 90 L 585 70"
+  marker-end="url(#arr)"/>
+  <path class="diagram-edge" d="M 325 213 L 345 213 L 345 58 L 365 58"
+  marker-end="url(#arr)"/>
+  <!-- Feedback loops routed cleanly outside all node boxes -->
+  <path class="diagram-edge loop" d="M 590 160 L 590 210 L 525 210 L 525 58 L 505 58"
+  marker-end="url(#arr-loop)"/>
+  <path class="diagram-edge loop" d="M 615 160 L 615 262 L 165 262 L 165 58 L 185 58"
+  marker-end="url(#arr-loop)"/>
+  <path class="diagram-edge loop" d="M 640 160 L 640 292 L 80 292 L 80 160"
+  marker-end="url(#arr-loop)"/>
+  <!-- Edge labels with generous clearance -->
+  <text class="diagram-edge-label" x="522" y="226" text-anchor="end">Wright’s law
+  (cost)</text>
+  <text class="diagram-edge-label" x="196" y="254">Data flywheel (MTBI)</text>
+  <text class="diagram-edge-label" x="100" y="284">Capital feedback</text>
+  <!-- Nodes row 1 (y=20..70) -->
+  <g class="diagram-node" transform="translate(15,20)">
+    <rect width="130" height="50" rx="6"/>
+    <text x="65" y="23" text-anchor="middle">AI progress</text>
+    <text class="sub" x="65" y="38" text-anchor="middle">compute &amp; algos</text>
+  </g>
+  <g class="diagram-node accent" transform="translate(185,20)">
+    <rect width="140" height="50" rx="6"/>
+    <text x="70" y="23" text-anchor="middle">Capability</text>
+    <text class="sub" x="70" y="38" text-anchor="middle">MTBI, H95, speed</text>
+  </g>
+  <g class="diagram-node accent" transform="translate(365,20)">
+    <rect width="140" height="50" rx="6"/>
+    <text x="70" y="23" text-anchor="middle">Unit economics</text>
+    <text class="sub" x="70" y="38" text-anchor="middle">cost/hr &amp; payback</text>
+  </g>
+  <g class="diagram-node" transform="translate(545,20)">
+    <rect width="140" height="50" rx="6"/>
+    <text x="70" y="23" text-anchor="middle">V1 demand</text>
+    <text class="sub" x="70" y="38" text-anchor="middle">Bass adoption</text>
+  </g>
+  <!-- Nodes row 2 (y=110..160) -->
+  <g class="diagram-node" transform="translate(15,110)">
+    <rect width="130" height="50" rx="6"/>
+    <text x="65" y="23" text-anchor="middle">Capital</text>
+    <text class="sub" x="65" y="38" text-anchor="middle">slump / loop</text>
+  </g>
+  <g class="diagram-node" transform="translate(185,110)">
+    <rect width="140" height="50" rx="6"/>
+    <text x="70" y="23" text-anchor="middle">Supply limits</text>
+    <text class="sub" x="70" y="38" text-anchor="middle">assembly &amp; parts</text>
+  </g>
+  <g class="diagram-node" transform="translate(365,110)">
+    <rect width="140" height="50" rx="6"/>
+    <text x="70" y="23" text-anchor="middle">Policy &amp; trade</text>
+    <text class="sub" x="70" y="38" text-anchor="middle">tariffs, bans, safety</text>
+  </g>
+  <g class="diagram-node accent" transform="translate(545,110)">
+    <rect width="140" height="50" rx="6"/>
+    <text x="70" y="23" text-anchor="middle">V1 deliveries</text>
+    <text class="sub" x="70" y="38" text-anchor="middle">min(demand, supply)</text>
+  </g>
+  <g class="diagram-node output" transform="translate(712,110)">
+    <rect width="94" height="50" rx="6"/>
+    <text x="47" y="23" text-anchor="middle">Total</text>
+    <text class="sub" x="47" y="38" text-anchor="middle">shipments</text>
+  </g>
+  <!-- Node row 3 (y=192..234) -->
+  <g class="diagram-node" transform="translate(185,192)">
+    <rect width="140" height="42" rx="6"/>
+    <text x="70" y="19" text-anchor="middle">Wages &amp; shifts</text>
+    <text class="sub" x="70" y="33" text-anchor="middle">China, US, Europe</text>
+  </g>
+</svg>
+</div>
+<figcaption>Total worldwide humanoid shipments add V1 deliveries in China, the US and
+Europe to V1 rest-of-world deliveries and humanoids for other uses (about 82% of H1
+2026 shipments).</figcaption></div>"""
+
+
+def _binding_block(result: causal.Result) -> str:
+    """Stacked bar SVG chart showing binding limits 2027–2035 (worldwide humanoids)."""
+    shares = analysis.binding_shares(result.binding_world)  # (year, limit)
+    years = list(causal.YEARS[1:])  # 2027..2035 (2026 is fixed observed)
+    sw, sh = 720, 260
+    left, right, top, bottom = 48, 20, 18, 34
+    plot_w = sw - left - right
+    plot_h = sh - top - bottom
+    bar_slot = plot_w / len(years)
+    bar_w = bar_slot * 0.68
+
+    limit_indices = {name: i for i, name in enumerate(causal.LIMITS)}
+    marks = []
+    for pct in (0, 25, 50, 75, 100):
+        gy = top + plot_h * (1 - pct / 100)
+        cls = "grid-zero" if pct == 0 else "grid"
+        marks.append(
+            f'<line class="{cls}" x1="{left}" x2="{sw - right}" '
+            f'y1="{gy:.1f}" y2="{gy:.1f}"/>'
+            f'<text x="{left - 8}" y="{gy + 4:.1f}" text-anchor="end">{pct}%</text>'
+        )
+
+    table_rows = []
+    for yi, year in enumerate(years, start=1):
+        cx = left + (yi - 1) * bar_slot + (bar_slot - bar_w) / 2
+        y_top = top + plot_h
+        row_cells: list[str] = [str(year)]
+        for key, label, css in LIMIT_META:
+            val = float(shares[yi, limit_indices[key]])
+            row_cells.append(f"{val:.0%}")
+            if val <= 0.002:
+                continue
+            bh = val * plot_h
+            y_top -= bh
+            tip = f"{year} · {label}: {val:.1%} of runs"
+            marks.append(
+                f'<rect class="stack-rect" x="{cx:.1f}" y="{y_top:.1f}" '
+                f'width="{bar_w:.1f}" height="{bh:.1f}" '
+                f'fill="var(--{css})" data-tip="{_attr(tip)}">'
+                f"<title>{escape(tip)}</title></rect>"
+            )
+        marks.append(
+            f'<text x="{cx + bar_w / 2:.1f}" y="{sh - 10}" text-anchor="middle">'
+            f"{year}</text>"
+        )
+        table_rows.append(tuple(row_cells))
+
+    legend = _legend(*((f"swatch {css}", label) for _, label, css in LIMIT_META))
+    svg = (
+        '<div class="scroll" tabindex="0" role="region" '
+        'aria-label="Binding limits chart">'
+        f'<svg viewBox="0 0 {sw} {sh}" role="group" '
+        f'aria-label="Share of causal runs limited by each bottleneck, 2027 to 2035">'
+        f"{''.join(marks)}</svg></div>"
+    )
+    table = _table(
+        "What limits worldwide humanoid output (share of runs)",
+        ["Year", *(label for _, label, _ in LIMIT_META)],
+        table_rows,
+        tuple(range(1, len(LIMIT_META) + 1)),
+    )
+    return (
+        '<div class="chart-card">'
+        '<h3 class="chart-title" style="margin-top:0">'
+        "What limits humanoid output over time?</h3>"
+        '<p class="chart-sub">Share of causal runs where each constraint binds '
+        "worldwide (2026 is fixed observed).</p>"
+        f"<figure>{legend}{svg}"
+        "<figcaption>Assembly limits dominate in the late 2020s; component ceilings "
+        "(especially hands and reducers) become more common in the 2030s. Hand and "
+        "roller-screw capacities are guesses.</figcaption></figure>"
+        f"<details><summary>Binding limits: data table</summary>{table}</details></div>"
+    )
+
+
+def _parity_block(result: causal.Result) -> str:
+    """Task economic parity heatmap table (<= 24-month payback)."""
+    rows = [r for r in analysis.parity(result) if r["type"] in TYPE_LABELS]
+    check_years = (2028, 2030, 2032, 2035)
+    rendered_rows = []
+    for r in rows:
+        reg = REGION_LABELS[r["region"]]
+        typ = TYPE_LABELS[r["type"]]
+        task = TASK_LABELS[r["task"]]
+        yr = str(r["year"]) if r["year"] else "—"
+        out = (
+            f'<th scope="row">{reg} · {task}'
+            f'<span class="muted-note">{typ}</span></th>'
+            f'<td class="n"><span class="mono">{yr}</span></td>'
+        )
+        for y in check_years:
+            share = float(r["shares"][y])
+            pct = share * 42
+            bg = f"color-mix(in srgb, var(--causal) {pct:.0f}%, transparent)"
+            out += f'<td class="heat" style="background:{bg}">{share:.0%}</td>'
+        rendered_rows.append(f"<tr>{out}</tr>")
+
+    head = (
+        '<th scope="col">Region · Task / Type</th>'
+        '<th scope="col" class="n">50% year</th>'
+        + "".join(f'<th scope="col" class="n">{y}</th>' for y in check_years)
+    )
+
+    return (
+        '<div class="chart-card">'
+        '<h3 class="chart-title" style="margin-top:0">'
+        "When do tasks reach 24-month payback?</h3>"
+        '<p class="chart-sub">Share of causal runs that have reached ≤24-month '
+        "payback by each year (darker teal = higher share).</p>"
+        '<div class="scroll" tabindex="0" role="region" '
+        'aria-label="Task economic parity table">'
+        "<table><caption>Task parity: share of runs reaching 24-month payback</caption>"
+        f"<thead><tr>{head}</tr></thead><tbody>{''.join(rendered_rows)}</tbody></table></div>"
+        "<figcaption>The model uses an average production wage for China and the same "
+        "integration cost in every region, so parity in coastal Chinese factories may "
+        "arrive sooner than shown here.</figcaption></div>"
+    )
+
+
+def _sensitivity_block(
+    sens_rows: list[dict[str, Any]],
+) -> tuple[str, dict[str, list[dict[str, Any]]]]:
+    """Top uncertain input drivers with JS metric tabs + full static table."""
+    payload: dict[str, list[dict[str, Any]]] = {}
+    for key, _ in SENS_METRICS:
+        ranked = sorted(sens_rows, key=lambda r: -abs(r[key]))[:8]
+        payload[key] = [
+            {
+                "input": r["input"],
+                "status": r["status"],
+                "value": round(float(r[key]), 3),
+            }
+            for r in ranked
+        ]
+
+    # Server-render default metric (shipments_2035) for no-JS visitors
+    bars_html = []
+    for r in payload["shipments_2035"]:
+        v = r["value"]
+        w = min(50.0, abs(v) * 50.0)
+        left = 50.0 if v >= 0 else 50.0 - w
+        cls = "pos" if v >= 0 else "neg"
+        sign = "+" if v >= 0 else "−"
+        bars_html.append(
+            '<div class="sens-row">'
+            '<div class="sens-name">'
+            f'<code title="{_attr(r["input"])}">{escape(r["input"])}</code>'
+            f'<span class="tag {r["status"]}">{r["status"]}</span></div>'
+            '<div class="sens-track"><span class="sens-zero"></span>'
+            f'<span class="sens-bar {cls}" '
+            f'style="left:{left:.1f}%;width:{w:.1f}%"></span></div>'
+            f'<div class="sens-val">{sign}{abs(v):.2f}</div></div>'
+        )
+
+    tabs = "".join(
+        f'<button type="button" class="pill" role="tab" data-sens-metric="{key}" '
+        f'aria-selected="{"true" if i == 0 else "false"}">{label}</button>'
+        for i, (key, label) in enumerate(SENS_METRICS)
+    )
+
+    full_rows = [
+        (
+            f"<code>{escape(r['input'])}</code>",
+            f'<span class="tag {r["status"]}">{r["status"]}</span>',
+            f"{r['shipments_2035']:+.2f}",
+            f"{r['paid_hours_2035']:+.2f}",
+            f"{r['us_cost_2035']:+.2f}",
+            f"{r['mtbi_2035']:+.2f}",
+        )
+        for r in sens_rows[:15]
+    ]
+    full_table = _table(
+        "Top 15 uncertain inputs by largest rank correlation",
+        ["Input", "Status", "Ships 2035", "Hours 2035", "US cost 2035", "MTBI 2035"],
+        full_rows,
+        (2, 3, 4, 5),
+    )
+
+    html = (
+        '<div class="chart-card">'
+        '<h3 class="chart-title" style="margin-top:0">'
+        "Which uncertain inputs move the forecast most?</h3>"
+        '<p class="chart-sub">Spearman rank correlation across causal runs '
+        "(teal = raises outcome, orange = lowers outcome).</p>"
+        '<div class="tab-bar js-only" role="tablist" '
+        f'aria-label="Outcome metric">{tabs}</div>'
+        f'<div id="sens-bars" class="sens-list">{"".join(bars_html)}</div>'
+        "<figcaption>Rankings depend on the prior ranges given to each input. Fixed "
+        "values (such as wages and tariffs) cannot appear here.</figcaption>"
+        "<details><summary>Sensitivity analysis: top 15 table</summary>"
+        f"{full_table}</details></div>"
+    )
+    return html, payload
+
+
+def _policy_block(
+    compare_rows: list[dict[str, Any]],
+    register: dict[str, Any],
+    compare_samples: int,
+) -> tuple[str, list[dict[str, Any]]]:
+    """Interactive loop/policy explorer + always-visible full comparison table."""
+    loop_lookup = {k: (lbl, rat) for k, lbl, rat in LOOP_CASES}
+    regimes = register.get("policy_regimes", {})
+
+    cases_data: list[dict[str, Any]] = []
+    loop_btns = []
+    policy_btns = []
+    for row in compare_rows:
+        cid = row["case"]
+        if cid in loop_lookup:
+            label, rationale = loop_lookup[cid]
+            group = "loop"
+        else:
+            label = cid.replace("-", " ").capitalize()
+            rationale = regimes.get(cid, {}).get("rationale", "")
+            group = "policy"
+        max_ks = max(float(row["distance_shipments"]), float(row["distance_hours"]))
+        material = cid != "default" and max_ks >= analysis.MATERIAL_DISTANCE
+        item = {
+            "case": cid,
+            "label": label,
+            "group": group,
+            "rationale": rationale,
+            "shipments_2030": round(float(row["shipments_2030"]), 2),
+            "shipments_2035": round(float(row["shipments_2035"]), 2),
+            "paid_hours_2035": round(float(row["paid_hours_2035"]), 2),
+            "distance_shipments": round(float(row["distance_shipments"]), 3),
+            "distance_hours": round(float(row["distance_hours"]), 3),
+            "distance_regions": round(float(row["distance_regions"]), 3),
+            "china_share": round(float(row["china_share"]), 3),
+            "china_units": round(float(row["china_units"]), 2),
+            "us_units": round(float(row["us_units"]), 2),
+            "europe_units": round(float(row["europe_units"]), 2),
+            "china_10k_year": row["china_10k_year"],
+            "us_10k_year": row["us_10k_year"],
+            "europe_10k_year": row["europe_10k_year"],
+            "material": material,
+        }
+        cases_data.append(item)
+        pressed = "true" if cid == "default" else "false"
+        btn = (
+            f'<button type="button" class="pill" data-case-name="{_attr(cid)}" '
+            f'aria-pressed="{pressed}">{escape(label)}</button>'
+        )
+        if group == "loop":
+            loop_btns.append(btn)
+        else:
+            policy_btns.append(btn)
+
+    default_item = cases_data[0]
+    max_units = (
+        max(max(c["china_units"], c["us_units"], c["europe_units"]) for c in cases_data)
+        or 1.0
+    )
+    reg_bar_parts = []
+    for rg in causal.REGIONS:
+        units = default_item[f"{rg}_units"]
+        pct = min(100.0, units / max_units * 100.0)
+        yr10k = default_item[f"{rg}_10k_year"] or "—"
+        reg_bar_parts.append(
+            '<div class="region-bar-row">'
+            f'<div class="region-name">{REGION_LABELS[rg]}</div>'
+            '<div class="region-track">'
+            f'<span class="region-fill" style="width:{pct:.1f}%"></span>'
+            f'<span class="region-base-marker" style="left:{pct:.1f}%"></span>'
+            "</div>"
+            f'<div class="region-stats">{_num(units)} units · '
+            f"10k: {yr10k}</div></div>"
+        )
+    reg_bars = "".join(reg_bar_parts)
+
+    explorer = f"""
+<div class="case-groups js-only" role="group" aria-label="Choose a model structure or
+policy regime">
+  <div class="case-group-row"><span class="case-group-label">Model
+  loops</span>{"".join(loop_btns)}</div>
+  <div class="case-group-row"><span class="case-group-label">Policy
+  regimes</span>{"".join(policy_btns)}</div>
+</div>
+<div id="explorer-card" class="explorer-card js-only" aria-live="polite">
+  <div class="explorer-head">
+    <h3 id="ex-title" class="explorer-title">{escape(default_item["label"])}</h3>
+    <span id="ex-badge" class="tag estimated">Reference case</span>
+  </div>
+  <p id="ex-rationale"
+  class="explorer-rationale">{escape(default_item["rationale"])}</p>
+  <div class="explorer-metrics">
+    <div class="ex-metric"><div class="ex-metric-label">Shipments 2030</div>
+      <div id="ex-ships-2030"
+      class="ex-metric-val">{_num_short(default_item["shipments_2030"])}</div>
+      <div id="ex-ships-2030-d" class="ex-metric-delta">median, all uses</div></div>
+    <div class="ex-metric"><div class="ex-metric-label">Shipments 2035</div>
+      <div id="ex-ships-2035"
+      class="ex-metric-val">{_num_short(default_item["shipments_2035"])}</div>
+      <div id="ex-ships-2035-d" class="ex-metric-delta">median, all uses</div></div>
+    <div class="ex-metric"><div class="ex-metric-label">Paid hours 2035</div>
+      <div id="ex-hours-2035"
+      class="ex-metric-val">{default_item["paid_hours_2035"]:,.0f}M</div>
+      <div id="ex-hours-2035-d" class="ex-metric-delta">mobile robots, V1</div></div>
+    <div class="ex-metric"><div class="ex-metric-label">Largest KS shift</div>
+      <div id="ex-ks" class="ex-metric-val">0.00</div>
+      <div id="ex-ks-d" class="ex-metric-delta">ships 0.00 · hrs 0.00</div></div>
+  </div>
+  <div class="chart-sub" style="margin-bottom:0.4rem">Cumulative V1 mobile robot
+  deliveries (2026–2035, median). Blue line marks the default case.</div>
+  <div id="ex-regions" class="region-bars">{reg_bars}</div></div>"""
+
+    table_rows = []
+    for c in cases_data:
+        max_ks = max(c["distance_shipments"], c["distance_hours"])
+        if c["case"] == "default":
+            shift_cell = '<span class="tag estimated">Default</span>'
+        elif c["material"]:
+            shift_cell = f'{_fmt_ks(max_ks)} <span class="tag material">Material</span>'
+        else:
+            shift_cell = f'{_fmt_ks(max_ks)} <span class="tag minor">Minor</span>'
+        table_rows.append(
+            (
+                escape(c["label"]),
+                _num_short(c["shipments_2030"]),
+                _num_short(c["shipments_2035"]),
+                f"{c['paid_hours_2035']:,.0f}M",
+                shift_cell,
+                f"{c['china_share']:.0%}",
+                _num_short(c["china_units"]),
+                _num_short(c["us_units"]),
+                _num_short(c["europe_units"]),
+            )
+        )
+    table = _table(
+        f"Loop ablations and policy regimes (median, {compare_samples:,} paired runs)",
+        [
+            "Case",
+            "Ships 2030",
+            "Ships 2035",
+            "Hours 2035",
+            "KS shift",
+            "China share",
+            "China units",
+            "US units",
+            "Europe units",
+        ],
+        table_rows,
+        (1, 2, 3, 5, 6, 7, 8),
+    )
+    return explorer + table, cases_data
+
+
+def _calibration_chart(
+    predictions: list[dict[str, str]],
+    resolutions: list[dict[str, str]],
+) -> str:
+    """Render SVG calibration chart only once >= 20 questions have resolved."""
+    if len(resolutions) < 20:
+        return ""
+    pairs = []
+    for res in resolutions:
+        day = res["resolved_on"]
+        candidates = [
+            p for p in predictions if p["id"] == res["id"] and p["date"] < day
+        ]
+        if not candidates:
+            continue
+        latest = max(candidates, key=lambda p: p["date"])
+        pairs.append((float(latest["probability"]), int(res["outcome"])))
+    bins = [[] for _ in range(5)]
+    for prob, out in pairs:
+        idx = min(4, int(prob * 5))
+        bins[idx].append((prob, out))
+
+    sw, sh, left, right, top, bottom = 460, 260, 52, 20, 18, 34
+    pw, ph = sw - left - right, sh - top - bottom
+
+    def px(v: float) -> float:
+        return left + v * pw
+
+    def py(v: float) -> float:
+        return top + (1 - v) * ph
+
+    marks = [
+        f'<line class="grid" x1="{left}" x2="{sw - right}" '
+        f'y1="{py(t):.1f}" y2="{py(t):.1f}"/>'
+        f'<text x="{left - 8}" y="{py(t) + 4:.1f}" text-anchor="end">{t:.0%}</text>'
+        f'<text x="{px(t):.1f}" y="{sh - 10}" text-anchor="middle">{t:.0%}</text>'
+        for t in (0, 0.25, 0.5, 0.75, 1.0)
+    ]
+    marks.append(
+        f'<line class="line s5" x1="{px(0):.1f}" y1="{py(0):.1f}" '
+        f'x2="{px(1):.1f}" y2="{py(1):.1f}"/>'
+    )
+    pts = []
+    for group in bins:
+        if not group:
+            continue
+        avg_p = sum(p for p, _ in group) / len(group)
+        avg_o = sum(o for _, o in group) / len(group)
+        pts.append((avg_p, avg_o, len(group)))
+    if len(pts) > 1:
+        path = " ".join(f"{px(a):.1f},{py(b):.1f}" for a, b, _ in pts)
+        marks.append(f'<polyline class="line s1" points="{path}"/>')
+    for a, b, n in pts:
+        tip = f"Mean forecast {a:.0%}, observed {b:.0%} (n={n})"
+        marks.append(
+            f'<circle class="hit" cx="{px(a):.1f}" cy="{py(b):.1f}" r="11" '
+            f'data-tip="{_attr(tip)}"/>'
+            f'<circle class="dot s1" cx="{px(a):.1f}" cy="{py(b):.1f}" r="4.5">'
+            f"<title>{escape(tip)}</title></circle>"
+        )
+    return (
+        '<div class="chart-card">'
+        '<h3 class="chart-title" style="margin-top:0">Calibration curve</h3>'
+        '<div class="scroll" tabindex="0" role="region" '
+        'aria-label="Calibration chart">'
+        f'<svg viewBox="0 0 {sw} {sh}" role="img" '
+        'aria-label="Calibration plot of resolved forecasts">'
+        f"{''.join(marks)}</svg></div></div>"
+    )
+
+
+def _predictions_block(
+    predictions: list[dict[str, str]],
+    resolutions: list[dict[str, str]],
+    scores: dict[str, float],
+) -> str:
+    history: dict[str, list[dict[str, str]]] = {}
     for row in sorted(predictions, key=lambda r: r["date"]):
-        latest[row["id"]] = row
+        history.setdefault(row["id"], []).append(row)
     outcomes = {r["id"]: r for r in resolutions}
+
     rows = []
-    for key, row in sorted(latest.items()):
-        percent = f"{float(row['probability']):.0%}"
-        status = "Open"
+    row_attrs = []
+    for key in sorted(history):
+        entries = history[key]
+        row = entries[-1]
+        prob = float(row["probability"])
+        percent = f"{prob:.0%}"
+        is_sdl = key.startswith("F") and key[1:].isdigit() and int(key[1:]) >= 21
+        domain = "sdl" if is_sdl else "robotics"
+        meter_cls = "meter sdl" if is_sdl else "meter"
+
+        q_html = _text(row["question"])
+        reason = (row.get("reason") or "").strip()
+        if reason:
+            q_html += f'<span class="muted-note">{_text(reason)}</span>'
+        if len(entries) > 1:
+            hist_items = "".join(
+                f"<li>{escape(e['date'])}: {float(e['probability']):.0%}"
+                + (f" — {_text(e['reason'])}" if e.get("reason") else "")
+                + "</li>"
+                for e in entries[:-1]
+            )
+            q_html += (
+                f'<details class="rev-history">'
+                f"<summary>{len(entries) - 1} earlier estimate(s)</summary>"
+                f"<ul>{hist_items}</ul></details>"
+            )
+
+        status_attr = "open"
         if key in outcomes:
             done = outcomes[key]
-            word = "Yes" if done["outcome"] == "1" else "No"
-            status = f'<a href="{escape(done["evidence"])}">{word}</a>'
+            status_attr = "resolved"
+            is_yes = done["outcome"] == "1"
+            word = "Yes" if is_yes else "No"
+            o_cls = "outcome-yes" if is_yes else "outcome-no"
+            brier = scores.get(key)
+            brier_html = (
+                f'<span class="brier-inline">Brier {brier:.3f}</span>'
+                if brier is not None
+                else ""
+            )
+            ev = done.get("evidence", "").strip()
+            if ev:
+                outcome_cell = (
+                    f'<a class="{o_cls}" href="{_attr(ev)}" target="_blank" '
+                    f'rel="noopener noreferrer">{word}</a>{brier_html}'
+                )
+            else:
+                outcome_cell = f'<span class="{o_cls}">{word}</span>{brier_html}'
+        else:
+            outcome_cell = "Open"
+
         meter = (
-            f'<span class="meter" aria-hidden="true"><span style="width:{percent}">'
-            f"</span></span> {percent}"
+            f'<span class="meter-wrap">'
+            f'<span class="{meter_cls}" aria-hidden="true">'
+            f'<span style="width:{percent}"></span></span>{percent}</span>'
         )
         rows.append(
             (
                 escape(key),
-                _text(row["question"]),
+                q_html,
                 meter,
-                f"<span class=nw>{row['resolves_by']}</span>",
-                status,
+                f'<span class="nw mono">{escape(row["resolves_by"])}</span>',
+                outcome_cell,
             )
         )
+        row_attrs.append(
+            f'data-id="{_attr(key)}" data-domain="{domain}" '
+            f'data-status="{status_attr}" data-date="{_attr(row["resolves_by"])}" '
+            f'data-prob="{prob:.4f}"'
+        )
+
+    controls = (
+        '<div class="controls js-only" role="region" '
+        'aria-label="Filter and sort predictions">'
+        '<button type="button" class="pill" data-pred-filter="all" '
+        'aria-pressed="true">All</button>'
+        '<button type="button" class="pill" data-pred-filter="robotics" '
+        'aria-pressed="false">Robotics</button>'
+        '<button type="button" class="pill" data-pred-filter="sdl" '
+        'aria-pressed="false">Self-driving labs</button>'
+        '<button type="button" class="pill" data-pred-filter="open" '
+        'aria-pressed="false">Open</button>'
+        '<button type="button" class="pill" data-pred-filter="resolved" '
+        'aria-pressed="false">Resolved</button>'
+        '<label class="control-group" for="pred-sort">Sort '
+        '<select id="pred-sort">'
+        '<option value="id">ID</option>'
+        '<option value="date">Known by (soonest)</option>'
+        '<option value="prob-desc">Probability (high–low)</option>'
+        '<option value="prob-asc">Probability (low–high)</option>'
+        "</select></label>"
+        '<span id="pred-count" class="count-label">'
+        f"{len(rows)} of {len(rows)} shown</span>"
+        "</div>"
+    )
     table = _table(
         "Dated predictions",
         ["ID", "Question", "Probability", "Known by", "Outcome"],
         rows,
+        tbody_id="pred-tbody",
+        row_attrs=row_attrs,
+        data_labels=["ID", "Question", "Probability", "Known by", "Outcome"],
     )
-    return f'<div class="stack">{table}</div>'
+    empty = (
+        '<p id="pred-empty" class="empty-msg hidden">'
+        "No predictions match this filter.</p>"
+    )
+    return f'{controls}<div class="stack">{table}{empty}</div>'
 
 
-def _backtest(rows):
+def _backtest_block(rows: list[dict[str, str]]) -> str:
     years = [int(r["year"]) for r in rows]
-    chart = Chart(years, [400, 500, 600, 700])
+    chart = Chart(years, [400, 500, 600, 700], fmt=_num_short)
     series = [
-        ("actual", "s2", "Observed"),
+        ("actual", "s3", "Observed (IFR)"),
         ("forecast", "s1", "IFR 2022 forecast"),
-        ("last_known", "s3", "No change from 2021"),
+        ("last_known", "s5", "No change from 2021"),
     ]
     marks = ""
     for column, css, label in series:
         points = [(int(r["year"]), float(r[column]) / 1000) for r in rows]
-        marks += chart.line(points, css) + chart.dots(points, css, label)
-    error = scoring.mean_absolute_percentage_error
-    name = "Industrial robot installations, backtest"
+        marks += chart.line(points, css) + chart.dots(points, css, label, _num)
+
+    err_ifr = scoring.mean_absolute_percentage_error(rows, "forecast")
+    err_naive = scoring.mean_absolute_percentage_error(rows, "last_known")
+    name = "Industrial robot installations, IFR 2022 backtest"
+    # Note: backtests/ifr_2022_forecast.csv stores raw robot counts, not thousands.
     table = _table(
         name,
-        ["Year", "IFR forecast", "Observed", "No change"],
+        ["Year", "IFR 2022 forecast", "Observed", "No change (2021)"],
         [
             (
                 r["year"],
-                *(_num(float(r[c])) for c in ("forecast", "actual", "last_known")),
+                *(
+                    _fmt_raw_count(float(r[c]))
+                    for c in ("forecast", "actual", "last_known")
+                ),
             )
             for r in rows
         ],
         (1, 2, 3),
     )
     return (
-        f"<p>The IFR’s 2022 forecast was out by <strong>{error(rows, 'forecast'):.1%}"
-        "</strong> on average. Assuming no change was out by "
-        f"<strong>{error(rows, 'last_known'):.1%}</strong>. This is one forecast over "
-        f"{len(rows)} years, so it is weak evidence.</p>"
+        '<div class="stat-strip">'
+        '<div class="stat-pill"><span>IFR 2022 forecast MAPE</span>'
+        f"<strong>{err_ifr:.1%}</strong></div>"
+        '<div class="stat-pill"><span>No-change naive MAPE</span>'
+        f"<strong>{err_naive:.1%}</strong></div>"
+        '<div class="stat-pill"><span>Horizon checked</span>'
+        f"<strong>{len(rows)} years</strong></div>"
+        "</div>"
+        '<div class="chart-card">'
+        f'<h3 class="chart-title" style="margin-top:0">{name}</h3>'
+        '<p class="chart-sub">Vertical axis starts at 400,000 robots, not zero. '
+        "Weak evidence: one forecast over four years.</p>"
         f"<figure>{_legend(*((c, t) for _, c, t in series))}"
-        f"{chart.svg(name, 'Observed figures against two forecasts', marks)}"
-        "<figcaption>The vertical axis starts at 400,000, not zero.</figcaption>"
-        f"</figure><details><summary>Backtest: data table</summary>{table}</details>"
+        f"{chart.svg(name, 'Observed vs IFR 2022 and no-change baseline', marks)}"
+        "<figcaption>Both the baseline and the causal model still need broader "
+        "historical S-curve backtests (issue 16) before claiming forecast "
+        "skill.</figcaption></figure>"
+        f"<details><summary>Backtest: data table</summary>{table}</details></div>"
     )
 
 
-def _assumptions(register):
+def _datasets_block(root: Path) -> str:
     rows = []
-    for group in assumptions.REQUIRED_GROUPS:
-        section = register[group]
+    for filename, description, doc_path in DATASETS:
+        path = root / "data" / filename
+        count = 0
+        if path.is_file():
+            with path.open(encoding="utf-8", newline="") as handle:
+                count = sum(1 for _ in csv.DictReader(handle))
+        rows.append(
+            (
+                f'<a href="{REPO}/blob/main/data/{filename}" target="_blank" '
+                f'rel="noopener noreferrer"><code>data/{filename}</code></a>',
+                _text(description),
+                str(count),
+                f'<a href="{REPO}/blob/main/{doc_path}" target="_blank" '
+                f'rel="noopener noreferrer">Notes</a>',
+            )
+        )
+    return _table(
+        "Validated empirical datasets in data/",
+        ["File", "Contents", "Rows", "Docs"],
+        rows,
+        (2,),
+    )
+
+
+def _assumptions_block(register: dict[str, Any]) -> str:
+    groups = [
+        ("humanoid", "Baseline: humanoid shipments", True),
+        ("industrial", "Baseline: industrial installations", True),
+        ("causal", "Causal model V1 inputs", False),
+        ("policy_regimes", "Policy regimes (what-if overrides)", False),
+    ]
+    counts = {"measured": 0, "estimated": 0, "guess": 0}
+    for g, _, _ in groups:
+        for entry in register.get(g, {}).values():
+            counts[entry["status"]] = counts.get(entry["status"], 0) + 1
+    total = sum(counts.values()) or 1
+
+    bar = (
+        '<div class="epistemic-bar" role="img" '
+        f'aria-label="Assumptions breakdown: {counts["measured"]} measured, '
+        f'{counts["estimated"]} estimated, {counts["guess"]} guess">'
+        '<span class="measured" '
+        f'style="width:{counts["measured"] / total * 100:.1f}%"></span>'
+        '<span class="estimated" '
+        f'style="width:{counts["estimated"] / total * 100:.1f}%"></span>'
+        '<span class="guess" '
+        f'style="width:{counts["guess"] / total * 100:.1f}%"></span>'
+        "</div>"
+        '<div class="epistemic-summary">'
+        f'<span><span class="tag measured">measured</span> {counts["measured"]}</span>'
+        '<span><span class="tag estimated">estimated</span> '
+        f"{counts['estimated']}</span>"
+        f'<span><span class="tag guess">guess</span> {counts["guess"]}</span>'
+        f"<span>Total: {total} entries in <code>assumptions.yaml</code></span>"
+        "</div>"
+    )
+
+    controls = (
+        '<div class="controls js-only" role="region" aria-label="Filter assumptions">'
+        '<label class="control-group" for="as-group">Group '
+        '<select id="as-group">'
+        '<option value="all">All groups</option>'
+        '<option value="humanoid">Baseline: humanoid</option>'
+        '<option value="industrial">Baseline: industrial</option>'
+        '<option value="causal">Causal V1</option>'
+        '<option value="policy_regimes">Policy regimes</option>'
+        "</select></label>"
+        '<label class="control-group" for="as-status">Status '
+        '<select id="as-status">'
+        '<option value="all">All statuses</option>'
+        '<option value="measured">Measured</option>'
+        '<option value="estimated">Estimated</option>'
+        '<option value="guess">Guess</option>'
+        "</select></label>"
+        '<input id="as-search" class="search-input" type="search" '
+        'placeholder="Search input, rationale, source…" '
+        'aria-label="Search assumptions">'
+        f'<span id="as-count" class="count-label">{total} of {total} inputs</span>'
+        "</div>"
+    )
+
+    boxes = []
+    for g, title, open_by_default in groups:
+        section = register.get(g, {})
+        if not section:
+            continue
+        rows = []
+        row_attrs = []
         for name, entry in section.items():
-            if "distribution" in entry:
-                spec = entry["distribution"]
-                params = ", ".join(f"{k}={v}" for k, v in spec.items() if k != "type")
-                value = f"{spec['type']}({params})"
-            else:
-                value = entry["value"]
-                if isinstance(value, dict):
-                    value = "; ".join(f"{k}: {v}" for k, v in value.items())
-            why = _text(entry["rationale"])
-            if entry.get("source"):
-                why += f' <a href="{escape(entry["source"])}">Source for {name}</a>'
             status = entry["status"]
+            val = _format_assumption_value(entry)
+            why = _text(entry["rationale"])
+            src = entry.get("source", "")
+            if src:
+                link_html = _linkify_sources(src, name)
+                if link_html:
+                    why += f"<br>{link_html}"
+            if "last_verified" in entry:
+                verified = escape(str(entry["last_verified"]))
+                why += f' <span class="verified-note">verified {verified}</span>'
+            search_blob = f"{g}.{name} {val} {status} {entry['rationale']} {src}"
             rows.append(
                 (
-                    escape(f"{group}.{name}"),
-                    escape(str(value)),
+                    f"<code>{escape(f'{g}.{name}')}</code>",
+                    f'<span class="val-cell">{escape(val)}</span>',
                     f'<span class="tag {status}">{status}</span>',
-                    why,
+                    f'<div class="wrap-cell">{why}</div>',
                 )
             )
-    return _table("Baseline inputs", ["Input", "Value", "Status", "Reason"], rows)
+            row_attrs.append(
+                f'data-status="{_attr(status)}" data-search="{_attr(search_blob)}"'
+            )
+
+        table = _table(
+            title,
+            ["Input", "Value / distribution", "Status", "Rationale & sources"],
+            rows,
+            row_attrs=row_attrs,
+        )
+        open_attr = " open" if open_by_default else ""
+        boxes.append(
+            f'<details class="group-box" data-as-group-box="{_attr(g)}"{open_attr}>'
+            f"<summary>{escape(title)}"
+            f'<span class="group-meta">{len(rows)} inputs</span></summary>'
+            f"{table}</details>"
+        )
+
+    empty = (
+        '<p id="as-empty" class="empty-msg hidden">'
+        "No assumptions match this filter.</p>"
+    )
+    return bar + controls + "".join(boxes) + empty
 
 
-def render(root: Path | str = ".") -> str:
+def render(
+    root: Path | str = ".",
+    *,
+    causal_samples: int | None = None,
+    compare_samples: int | None = None,
+) -> str:
     root = Path(root)
     register = assumptions.load(root / "assumptions.yaml")
-    runs = baseline.run(register)
-    humanoid = _quantiles(runs["humanoid"])
-    industrial = _quantiles(runs["industrial"])
+    n_causal = causal_samples or int(register["causal_samples"])
+    n_compare = compare_samples or min(4_000, n_causal)
+
+    base_runs = baseline.run(register)
+    humanoid_base = _quantiles_dict(base_runs["humanoid"])
+    industrial_base = _quantiles_dict(base_runs["industrial"])
+
+    causal_result = causal.simulate(register, n=n_causal)
+    humanoid_causal = _causal_quantiles_dict(causal_result.humanoid_shipments)
+    paid_sample = causal_result.paid_hours[..., : len(causal.MOBILE)].sum(axis=(2, 3))
+    paid_q = _causal_quantiles_dict(paid_sample)
+
+    sens_rows = analysis.sensitivity(register, causal_result)
+    compare_rows = analysis.compare(register, n=n_compare)
+
     predictions = scoring.read_csv(root / "forecasts/predictions.csv")
     resolutions = scoring.read_csv(root / "forecasts/resolutions.csv")
     observations = scoring.read_csv(root / "data/observations.csv")
     backtest = scoring.read_csv(root / "backtests/ifr_2022_forecast.csv")
     scores = scoring.score(predictions, resolutions)
 
-    def observed(series):
+    def observed(series: str) -> list[tuple[int, float]]:
         return [
             (int(r["period"]), float(r["value"]) / 1000)
             for r in observations
@@ -253,30 +1598,48 @@ def render(root: Path | str = ".") -> str:
     past_industrial = observed("industrial_installations")
     past_humanoid = observed("humanoid_shipments")
     questions = len({p["id"] for p in predictions})
+    resolved_count = len(scores)
+    open_count = max(0, questions - resolved_count)
     updated = max(p["date"] for p in predictions)
-    record = (
-        f"Mean Brier score {sum(scores.values()) / len(scores):.3f} over "
-        f"{len(scores)} resolved questions."
-        if scores
-        else "No predictions have resolved yet, so there is no track record."
-    )
 
-    def card(label, q):
-        return (
-            f'<li><span class="label">{label}</span><strong>{_num(q[1])}</strong>'
-            f"<span>80% range: {_num(q[0])} to {_num(q[2])}</span></li>"
+    if scores:
+        mean_brier = sum(scores.values()) / len(scores)
+        record_text = (
+            f"Mean Brier score <strong>{mean_brier:.3f}</strong> across "
+            f"{resolved_count} resolved question{'s' if resolved_count != 1 else ''} "
+            f"({open_count} open)."
         )
+        pred_card_sub = f"{resolved_count} resolved · Brier {mean_brier:.3f}"
+    else:
+        record_text = (
+            f"0 of {questions} predictions have resolved yet, so there is no track "
+            "record. The calibration chart stays hidden until at least 20 resolve."
+        )
+        pred_card_sub = f"{open_count} open · 0 resolved"
 
-    humanoid_chart = Chart(
-        list(range(past_humanoid[0][0], max(humanoid) + 1)),
-        [10, 100, 1000, 10000],
-        log=True,
-    )
-    industrial_chart = Chart(
-        list(range(past_industrial[0][0], max(industrial) + 1)),
-        [0, 250, 500, 750, 1000],
-    )
+    sens_html, sens_payload = _sensitivity_block(sens_rows)
+    policy_html, cases_payload = _policy_block(compare_rows, register, n_compare)
+    site_data = json.dumps(
+        {"sensitivity": sens_payload, "cases": cases_payload},
+        separators=(",", ":"),
+    ).replace("</", "<\\/")
+
     style = (Path(__file__).parent / "site.css").read_text(encoding="utf-8")
+    script = (Path(__file__).parent / "site.js").read_text(encoding="utf-8")
+    fonts_url = (
+        "https://fonts.googleapis.com/css2?"
+        "family=IBM+Plex+Mono:wght@400;500&"
+        "family=IBM+Plex+Sans:wght@400;500;600&"
+        "family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap"
+    )
+    favicon = (
+        "data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'"
+        "%20viewBox='0%200%2032%2032'%3E"
+        "%3Crect%20width='32'%20height='32'%20rx='6'%20fill='%230f766e'/%3E"
+        "%3Cpath%20d='M7%2022l6-7%205%203%207-9'%20fill='none'%20stroke='%23fff'"
+        "%20stroke-width='3'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E"
+        "%3C/svg%3E"
+    )
 
     return f"""<!doctype html>
 <html lang="en-GB">
@@ -284,107 +1647,240 @@ def render(root: Path | str = ".") -> str:
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Robotics forecast: how fast will advanced robots arrive?</title>
-<meta name="description" content="An open, early-stage forecast of robot production.">
+<title>Robotics Forecast — How fast will advanced robots arrive?</title>
+<meta name="description" content="An open causal forecast of humanoid and industrial
+robotics through 2035, with inputs, bottlenecks, policy regimes, backtests and a
+public prediction log.">
+<meta property="og:title" content="Robotics Forecast">
+<meta property="og:description" content="Open baseline and causal V1 forecasts of
+robotics capability, unit economics, supply bottlenecks and shipments to 2035.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="{SITE_URL}">
+<link rel="icon" type="image/svg+xml" href="{favicon}">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="{fonts_url}" rel="stylesheet">
 <style>{style}</style>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header>
-<h1>How fast will advanced robots arrive?</h1>
-<p class="lede">An open forecast of humanoid and industrial robot numbers, with its
-inputs, predictions and errors on show.</p>
-<nav aria-label="Sections"><ul>
-<li><a href="#humanoids">Humanoids</a></li>
-<li><a href="#industrial">Industrial robots</a></li>
-<li><a href="#predictions">Predictions</a></li>
-<li><a href="#backtest">Backtest</a></li>
-<li><a href="#inputs">Inputs</a></li>
-<li><a href="#method">Method</a></li>
-</ul></nav>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top">Robotics Forecast</a>
+    <nav aria-label="Sections">
+      <ul>
+        <li><a href="#forecasts">Forecasts</a></li>
+        <li><a href="#causal">Causal model</a></li>
+        <li><a href="#bottlenecks">Bottlenecks</a></li>
+        <li><a href="#policy">Policy</a></li>
+        <li><a href="#predictions">Predictions</a></li>
+        <li><a href="#backtest">Backtest</a></li>
+        <li><a href="#inputs">Inputs &amp; data</a></li>
+        <li><a href="#method">Method</a></li>
+      </ul>
+    </nav>
+    <div class="topbar-actions">
+      <button id="theme-toggle" class="theme-toggle js-only" type="button">Dark
+      mode</button>
+      <a class="repo-link" href="{REPO}" target="_blank" rel="noopener
+      noreferrer">GitHub</a>
+    </div>
+  </div>
 </header>
-<main id="main">
-<aside class="notice" aria-label="Status of this work">
-<strong>Early work.</strong> These figures come from a simple trend-line baseline
-whose growth rates are mostly guesses. The causal model is not built. Do not quote
-the figures as findings.</aside>
-<ul class="cards">
-{card("Humanoids shipped in 2030", humanoid[2030])}
-{card("Industrial robots installed in 2030", industrial[2030])}
-<li><span class="label">Dated predictions</span><strong>{questions}</strong>
-<span>{len(resolutions)} resolved</span></li>
-</ul>
 
-<section id="humanoids"><h2>Humanoid robot shipments</h2>
-<p>The baseline median rises from {_num(humanoid[2026][1])} in 2026 to
-{_num(humanoid[2035][1])} in 2035. By 2035 the range runs from
-{_num(humanoid[2035][0])} to {_num(humanoid[2035][2])}, which is too wide to plan
-around.</p>
-{
-        _fan(
-            "Humanoid shipments a year",
-            "Forecast to 2035 on a logarithmic scale",
-            humanoid_chart,
-            humanoid,
-            past_humanoid,
-            "Logarithmic scale: each gridline is ten times the one below. The observed "
-            "2025 figure is approximate. The 2026 point is a projection.",
-        )
-    }
-</section>
+<div id="top" class="wrap">
+  <div class="hero">
+    <h1>How fast will advanced robots arrive?</h1>
+    <p class="lede">An open forecast of humanoid and mobile manipulator deployment in
+    factories and warehouses to 2035—with every assumption, bottleneck, policy regime,
+    and dated prediction on show.</p>
+    <aside class="notice" aria-label="Status of this work">
+      <strong>Early work.</strong> Published forecasts still come from the trend-line
+      baseline, whose growth rates are mostly guesses. Version 1 of the causal model
+      is built and shown alongside it below, but its inputs are mostly guesses too and
+      it has not yet beaten the baseline in backtests. Do not quote these figures as
+      findings.
+    </aside>
+    <ul class="cards">
+      <li>
+        <span class="card-label">Humanoids shipped in 2030</span>
+        <strong class="card-value">{_num(humanoid_base[2030][1])}</strong>
+        <span class="card-sub">80% range: {_num_short(humanoid_base[2030][0])} –
+        {_num_short(humanoid_base[2030][2])}</span>
+        <span class="card-alt">Causal V1 median: {_num(humanoid_causal[2030][1])}</span>
+      </li>
+      <li>
+        <span class="card-label">Industrial robots in 2030</span>
+        <strong class="card-value">{_num(industrial_base[2030][1])}</strong>
+        <span class="card-sub">80% range: {_num_short(industrial_base[2030][0])} –
+        {_num_short(industrial_base[2030][2])}</span>
+        <span class="card-alt">Mature IFR baseline</span>
+      </li>
+      <li>
+        <span class="card-label">Paid robot-hours in 2035</span>
+        <strong class="card-value">{_fmt_hours_m(paid_q[2035][1])}</strong>
+        <span class="card-sub">80% range: {_fmt_hours_m(paid_q[2035][0])} –
+        {_fmt_hours_m(paid_q[2035][2])}</span>
+        <span class="card-alt">Causal V1 · mobile, China/US/EU</span>
+      </li>
+      <li>
+        <span class="card-label">Dated predictions</span>
+        <strong class="card-value">{questions}</strong>
+        <span class="card-sub">{pred_card_sub}</span>
+        <span class="card-alt">Append-only public log</span>
+      </li>
+    </ul>
+  </div>
 
-<section id="industrial"><h2>Industrial robot installations</h2>
-<p>A mature market for comparison. The baseline median reaches
-{_num(industrial[2030][1])} a year in 2030.</p>
-{
-        _fan(
-            "Industrial installations a year",
-            "Observed figures and forecast to 2030",
-            industrial_chart,
-            industrial,
-            past_industrial,
-            "Observed figures from 2016 to 2020 are rounded.",
-        )
-    }
-</section>
+  <main id="main">
+    <section id="forecasts">
+      <p class="section-kicker">01 · Headline forecasts</p>
+      <h2>Humanoid and industrial robot volumes</h2>
+      <p>The baseline median for humanoid shipments rises from
+      {_num(humanoid_base[2026][1])} in 2026 to {_num(humanoid_base[2035][1])} in
+      2035, with an 80% range running from {_num(humanoid_base[2035][0])} to
+      {_num(humanoid_base[2035][2])}. The causal V1 model lands at a similar 2035
+      median ({_num(humanoid_causal[2035][1])}) but a much tighter range
+      ({_num(humanoid_causal[2035][0])} to {_num(humanoid_causal[2035][2])}) because
+      factory and component limits cap fast runs.</p>
+      {_humanoid_chart_block(humanoid_base, humanoid_causal, past_humanoid)}
+      {_industrial_chart_block(industrial_base, past_industrial)}
+    </section>
 
-<section id="predictions"><h2>Predictions</h2>
-<p>{record} Claude set the first probabilities on 29 December 2026 using judgement
-and the baseline. The <a href="{REPO}/blob/main/forecasts/predictions.csv">log</a>
-is append-only.</p>
-{_predictions(predictions, resolutions)}
-</section>
+    <section id="causal">
+      <p class="section-kicker">02 · Causal model V1</p>
+      <h2>Beyond shipments: capability, cost and paid work</h2>
+      <p>Shipment totals mix factory work with research, entertainment, demonstrations
+      and homes. The causal model tracks North Star metrics for factories and
+      warehouses in China, the US and Europe (V1 scope): mean time between
+      interventions (<code>MTBI</code>), cost per human-equivalent useful hour, and
+      paid autonomous robot-hours.</p>
+      {_causal_north_star_blocks(causal_result, register)}
+      {_causal_diagram()}
+    </section>
 
-<section id="backtest"><h2>How good were past forecasts?</h2>
-{_backtest(backtest)}
-</section>
+    <section id="bottlenecks">
+      <p class="section-kicker">03 · Bottlenecks, parity &amp; drivers</p>
+      <h2>What holds growth back, where robots pay back first, and what matters
+      most</h2>
+      <p>Supply limits bind in most causal runs from 2028 onwards. Meanwhile, higher
+      wages mean mobile robots reach 24-month payback years earlier in the US and
+      Europe than in China—though kitting and assembly lag simpler material-handling
+      tasks.</p>
+      {_binding_block(causal_result)}
+      {_parity_block(causal_result)}
+      {sens_html}
+    </section>
 
-<section id="inputs"><h2>What the baseline assumes</h2>
-<p>Counts are in thousands of robots. Each input is measured (observed), estimated
-(derived from data) or a guess (judgement). You can
-<a href="{REPO}/issues">challenge any of them</a>.</p>
-{_assumptions(register)}
-</section>
+    <section id="policy">
+      <p class="section-kicker">04 · Model structure &amp; policy</p>
+      <h2>Switching loops and trade regimes one at a time</h2>
+      <p>Each case below re-runs the causal model with the exact same random draws,
+      changing one feedback loop or policy regime. A change counts as
+      <strong>material</strong> if its Kolmogorov–Smirnov distance from the default
+      reaches {analysis.MATERIAL_DISTANCE:.2f} or more on shipments or paid hours in
+      2030 or 2035.</p>
+      {policy_html}
+    </section>
 
-<section id="method"><h2>Method and next steps</h2>
-<p>The baseline extends a trend with random variation and, for humanoids, one
-possible slump. It exists so that a causal model has something to beat.</p>
-<p>A causal model links capability, cost per useful hour, demand, supply,
-capital and policy. More robots in use would improve capability and lower cost,
-which would raise demand. It is a first version, resting mostly on guesses,
-and does not supply the forecasts on this page. See the
-<a href="{REPO}/blob/main/docs/causal-model.md">design</a>.</p>
-</section>
-</main>
-<footer><p>Latest prediction: {updated}. <a href="{REPO}">Source code and data</a>.
-Code is MIT licensed. Figures belong to their cited sources.</p></footer>
-</body>
-</html>
+    <section id="predictions">
+      <p class="section-kicker">05 · Track record</p>
+      <h2>Publicly falsifiable predictions</h2>
+      <p>{record_text} Questions <code>F01–F20</code> cover robotics and were set on
+      29 December 2026 using judgement and the baseline. <code>F21–F29</code> cover
+      self-driving laboratories and were set by judgement alone. The <a
+      href="{REPO}/blob/main/forecasts/predictions.csv" target="_blank" rel="noopener
+      noreferrer">prediction log</a> is strictly append-only.</p>
+      {_calibration_chart(predictions, resolutions)}
+      {_predictions_block(predictions, resolutions, scores)}
+    </section>
+
+    <section id="backtest">
+      <p class="section-kicker">06 · Backtest</p>
+      <h2>How accurate were past published forecasts?</h2>
+      <p>Before trusting a complex model on 2030–2035, it must beat simpler baselines
+      on historical forecasts. Here the IFR’s 2022 industrial robot forecast is
+      checked against observed installations and a naive no-change rule.</p>
+      {_backtest_block(backtest)}
+    </section>
+
+    <section id="inputs">
+      <p class="section-kicker">07 · Assumptions &amp; empirical data</p>
+      <h2>Inputs, provenance and validated datasets</h2>
+      <p>Every assumption is labelled <code>measured</code>, <code>estimated</code> or
+      <code>guess</code>, and validated in CI alongside six empirical CSV datasets.
+      Anyone can <a href="{REPO}/issues" target="_blank" rel="noopener
+      noreferrer">open an issue or pull request</a> to challenge any entry.</p>
+      <h3>Empirical datasets</h3>
+      {_datasets_block(root)}
+      <h3>Assumptions register</h3>
+      {_assumptions_block(register)}
+    </section>
+
+    <section id="method">
+      <p class="section-kicker">08 · Method &amp; limits</p>
+      <h2>Rival models, known faults and documentation</h2>
+      <p>The project maintains a ladder of competing models: a trend-line baseline, a
+      supply-and-cost-only model, and the full causal model with feedback loops. Known
+      limitations of the current causal V1 model include:</p>
+      <ul class="clean-list">
+        <li>2026 shipments are imposed from observation because payback alone does not
+        yet explain early pilot orders.</li>
+        <li>Reliability (<code>MTBI</code>) has no audited published time series, yet
+        it drives both capability and supervision cost.</li>
+        <li>China uses an average production-staff wage and the same integration cost
+        as the US and Europe, likely understating early viability in coastal
+        factories.</li>
+        <li>Japan and South Korea are not modelled as separate robot-making regions;
+        task-level splits remain guesses.</li>
+      </ul>
+      <p>Full documentation: <a href="{REPO}/blob/main/docs/README.md" target="_blank"
+      rel="noopener noreferrer">Vision &amp; method</a> · <a
+      href="{REPO}/blob/main/docs/causal-model.md" target="_blank" rel="noopener
+      noreferrer">Causal model design</a> · <a
+      href="{REPO}/blob/main/docs/causal-results.md" target="_blank" rel="noopener
+      noreferrer">First causal results</a> · <a
+      href="{REPO}/blob/main/docs/empirical-data.md" target="_blank" rel="noopener
+      noreferrer">Empirical data sources</a> · <a
+      href="{REPO}/blob/main/docs/capability-benchmarks.md" target="_blank"
+      rel="noopener noreferrer">Capability benchmarks</a> · <a
+      href="{REPO}/blob/main/docs/self-driving-labs.md" target="_blank" rel="noopener
+      noreferrer">Self-driving labs plan</a>.</p>
+    </section>
+  </main>
+</div>
+
+<footer>
+  <div class="wrap">
+    <p><strong>Robotics Forecast</strong> — built automatically from
+    <code>assumptions.yaml</code>, <code>data/</code>, <code>forecasts/</code> and
+    <code>backtests/</code>. Works with or without JavaScript.</p>
+    <p class="footer-meta">Latest prediction: {escape(updated)} · Seed
+    {register["seed"]} · Baseline {register["samples"]:,} runs · Causal V1
+    {n_causal:,} runs · Comparisons {n_compare:,} paired runs · <a href="{REPO}"
+    target="_blank" rel="noopener noreferrer">Source &amp; data (MIT)</a></p>
+  </div>
+</footer>
+
+<div id="chart-tooltip" role="tooltip" aria-hidden="true"></div>
+<script id="site-data" type="application/json">{site_data}</script>
+<script>{script}</script>
+</body></html>
 """
 
 
-def build(root: Path | str = ".", out: Path | str = "_site") -> Path:
+def build(
+    root: Path | str = ".",
+    out: Path | str = "_site",
+    *,
+    causal_samples: int | None = None,
+    compare_samples: int | None = None,
+) -> Path:
     target = Path(out) / "index.html"
     target.parent.mkdir(parents=True, exist_ok=True)
-    target.write_text(render(root), encoding="utf-8")
+    target.write_text(
+        render(root, causal_samples=causal_samples, compare_samples=compare_samples),
+        encoding="utf-8",
+    )
     return target
