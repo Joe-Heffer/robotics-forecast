@@ -4,6 +4,9 @@
 
 **A model of the development of advanced robotics technology and production.**
 
+> [!NOTE]
+> Please [read the report](https://joe-heffer.github.io/robotics-forecast/) here.
+
 The aim is a causal model, with uncertainty, of the forces that set the pace of robotics: capability, unit economics, demand, supply, capital and policy. It covers humanoids and mobile manipulators in factories and warehouses to 2035, for China, the US and Europe.
 
 ## Quick start
