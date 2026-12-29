@@ -258,10 +258,10 @@ causal:
     data_ref:
       file: data/observations.csv
       series: humanoid_bom_china
-      period: "2026"
+      period: "2025"
       region: china
     source: "Bank of America: https://institute.bankofamerica.com/content/dam/transformation/physical-ai-part-2.pdf Morgan Stanley: https://advisor.morganstanley.com/john.howard/documents/field/j/jo/john-howard/The_Humanoid_100_-_Mapping_the_Humanoid_Robot_Value_Chain.pdf"
-    rationale: Production cost of an industrial-grade unit made in China. Spans Bank of America Institute (~$35,000 China supply chain, Mar 2026) and Morgan Stanley Optimus Gen 2 teardown (~$55,000, Feb 2025). See data/component_bom.csv.
+    rationale: Production cost of an industrial-grade unit made in China. Spans Bank of America Institute (~$35,000 built-in China BOM in 2025, published Mar 2026) and Morgan Stanley Optimus Gen 2 teardown (~$55,000, Feb 2025). See data/component_bom.csv.
   mobile_manipulator_cost_2026:
     value: {p10: 25000, p90: 70000}
     status: guess
